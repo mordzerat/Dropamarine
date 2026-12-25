@@ -1,0 +1,34 @@
+{
+  "graphics": {
+    "dropamarine": {
+      "atlas": "graphics/dropamarine/atlas.png",
+      "port": "graphics/dropamarine/port.png",
+      "marine": "graphics/icons/cargo/marine.png",
+      "squad": "graphics/icons/reports/marines24.png",
+      "arms": "graphics/icons/cargo/heavyweapons.png",
+      "forces": "graphics/dropamarine/forces.png",
+      "colony": "graphics/dropamarine/colony.png",
+      "decks": "graphics/dropamarine/decks.png",
+      "armor": "graphics/dropamarine/armor.png",
+      "blast": "graphics/dropamarine/blast.png",
+      "strider": "graphics/dropamarine/strider.png",
+      "colossus": "graphics/dropamarine/colossus.png",
+      "torsos": "graphics/dropamarine/torsos.png",
+      "props": "graphics/dropamarine/props.png",
+      "yard": "graphics/dropamarine/yard.png",
+      "lander": "graphics/dropamarine/lander.png",
+      "orbitron12condensed": "graphics/fonts/orbitron12_0.png",
+      "orbitron20aa": "graphics/fonts/orbitron20aa_0.png",
+      "orbitron24aa": "graphics/fonts/orbitron24aa_0.png",
+      "orbitron20aabold": "graphics/fonts/orbitron20aabold_0.png",
+      "orbitron24aabold": "graphics/fonts/orbitron24aabold_0.png",
+      "insignia15LTaa": "graphics/fonts/insignia15LTaa_0.png",
+      "insignia21LTaa": "graphics/fonts/insignia21LTaa_0.png",
+      "insignia25LTaa": "graphics/fonts/insignia25LTaa_0.png",
+      "victor10": "graphics/fonts/victor10_0.png",
+      "victor14": "graphics/fonts/victor14_0.png",
+      "victor21": "graphics/fonts/victor21_0.png",
+      "food": "graphics/icons/cargo/food.png"
+    }
+  }
+}

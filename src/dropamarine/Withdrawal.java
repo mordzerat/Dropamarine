@@ -1,0 +1,74 @@
+package dropamarine;
+
+import static dropamarine.Battle.*;
+
+/** One-way movement back to the landing zone, shared by raids and invasions. */
+final class Withdrawal {
+    boolean active;
+    int recovered,stranded,remaining=-1;
+
+    int left(Battle b){return b.landed-personnel(b.loss[0])-recovered;}
+    // Use the same clearance and door rules as movement. The closest pad by
+    // latitude may require a long detour round a ridge or a compound.
+    int pad(Battle b,Unit u){
+        int from=b.cell(u.x,u.y),best=b.cell(PAD,b.padY(b.padForShip(0))),distance=Integer.MAX_VALUE;
+        for(int i=0;i<b.shipCount;i++){
+            int goal=b.cell(PAD,b.padY(b.padForShip(i)));
+            int d=b.path(goal,u.type>=2).d[from];
+            if(d>=0&&d<distance){best=goal;distance=d;}
+        }
+        return best;
+    }
+    float travel(Battle b,Unit u,int goal){
+        int d=b.path(goal,u.type>=2).d[b.cell(u.x,u.y)];
+        return (d<0?b.w+b.h:d)/SPEED[u.type];
+    }
+    // Previewing pickup while paused must never cancel orders or award loot.
+    int window(Battle b){
+        int ticks=30*HZ;
+        for(Unit u:b.units)if(u!=null&&u.hp>0&&u.team==0&&u.x>=ZONE){
+            ticks=Math.max(ticks,Math.round(HZ*(20+2f*travel(b,u,pad(b,u)))));
+        }
+        return ticks;
+    }
+    void begin(Battle b){
+        if(active||!b.started||b.state!=RUNNING)return;
+        active=true;
+        if(b.raid!=null)b.raid.locked=true;
+        b.bleeding=-1;
+        remaining=window(b);
+        for(Unit u:b.units)if(u!=null&&u.hp>0&&u.team==0){
+            b.command.manual(u);
+            u.selected=false;u.group=0;
+            u.burst=u.burst2=0;u.mark=-1;u.markBase=null;
+            u.shielded=u.routed=false;u.stall=0;
+            u.assign(pad(b,u),MOVE,-1,false);
+        }
+        b.command.updateArrows();
+    }
+    /** Count those reaching the zone only after movement and incoming fire resolve. */
+    void evacuate(Battle b){
+        remaining--;
+        for(int i=0;i<b.units.length;i++){
+            Unit u=b.units[i];
+            if(u==null||u.hp<=0||u.team!=0)continue;
+            if(u.x<ZONE)recovered+=MEN[u.type];
+            else if(remaining==0){
+                // Missing personnel and their gear leave cargo, but don't create
+                // a kill, a morale hit, or a wreck at the extraction deadline.
+                stranded+=MEN[u.type];
+                b.loss[0][u.type]++;
+            }else{
+                // An ordinary move can stop short when a crowd blocks the goal.
+                if(u.order!=MOVE)u.assign(pad(b,u),MOVE,-1,false);
+                continue;
+            }
+            b.active[0]--;b.used[0]-=DP[u.type];
+            b.units[i]=null;
+        }
+        if(b.active[0]==0){
+            remaining=0;
+            b.state=recovered==0?LOST:b.raid!=null&&b.raid.done()>0?WON:RETREAT;
+        }
+    }
+}

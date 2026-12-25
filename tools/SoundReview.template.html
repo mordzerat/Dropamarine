@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dropamarine · Sound review</title>
+<style>
+:root{color-scheme:dark;--bg:#0b121b;--card:#111e29;--line:#273a49;--fg:#e3eff4;--low:#9fb5c5;--mint:#6de5d1;--gold:#ffcb74;--red:#ff9279;--mono:Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 "Segoe UI",sans-serif}
+main{max-width:1240px;margin:auto;padding:34px 34px 100px}
+header,.flex,.end,.track,.tools,.player,.tags,nav{display:flex;align-items:center;gap:12px}
+header,.end{justify-content:space-between}
+header{align-items:start;gap:26px;flex-wrap:wrap}
+.brand{color:var(--gold);font:bold 13px var(--mono);letter-spacing:2px}
+h1{font-size:38px;line-height:1.1;letter-spacing:-1px;margin:12px 0}
+h2{font:600 14px var(--mono);letter-spacing:1.4px;color:var(--mint);margin:26px 0 12px;text-transform:uppercase}
+small,p{color:var(--low);margin:0}
+small{font-size:13px}
+button,input,select{font:inherit;color:inherit;background:#101c28;border:1px solid #334b5d;border-radius:7px;padding:9px 13px;min-width:0}
+button,select,input[type=range],summary{cursor:pointer}
+button{font-weight:600;white-space:nowrap}
+button:hover,select:hover{border-color:var(--mint);color:var(--mint)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--mint);color:#082422;border-color:transparent}
+.primary:hover{background:#a1ffec;color:#061513}
+.actions{padding-top:8px;display:grid;gap:10px}
+.actions small{text-align:right}
+#counts{margin:24px 0 7px;font:14px var(--mono);flex-wrap:wrap}
+#meter{display:flex;overflow:hidden;height:5px;background:#213342;border-radius:3px;margin-bottom:24px}
+#meter span{transition:width .15s}
+#meter span:nth-child(1){background:var(--mint)}
+#meter span:nth-child(2){background:var(--gold)}
+#meter span:nth-child(3){background:var(--red)}
+.keep{color:var(--mint)}.replace{color:var(--gold)}.remove{color:var(--red)}
+nav{flex-wrap:wrap;gap:7px}
+nav button{background:transparent;color:var(--low);font-size:14px}
+nav button[aria-pressed=true]{background:#213742;color:#fff;border-color:#60938f}
+.tools{justify-content:space-between;flex-wrap:wrap;padding:12px 0}
+#query{flex:1;min-width:145px;width:190px}
+.player{position:sticky;top:0;z-index:2;margin:0 -10px;padding:13px 12px;background:#132431;border:1px solid #304958;border-radius:9px;box-shadow:0 7px 15px #03090f60;flex-wrap:wrap}
+#current{flex:1;min-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#volume{padding:0;accent-color:var(--mint);width:94px}
+label{color:var(--low);font-size:14px}
+#repeat,#mix{accent-color:var(--mint);vertical-align:middle}
+.track{background:var(--card);padding:15px 16px;border:1px solid var(--line);border-radius:9px;margin-bottom:7px;gap:16px;flex-wrap:wrap}
+.track.focus{border-color:#4da7a1;background:#132936}
+.play{width:39px;height:39px;display:grid;place-items:center;color:var(--mint);padding:0;border-radius:50%;background:#18353f;border:1px solid #3d656e}
+.play svg{width:17px;fill:currentColor}
+.track.playing .play{background:var(--mint);color:#0d2c29}
+.desc{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.desc b{font-weight:600;font-size:16px}
+.desc small{display:block;margin-top:2px}
+.take{margin-left:9px;color:#b0ced7;font:12px var(--mono)}
+.preview{flex:1.1 1 150px;display:flex;align-items:center;gap:8px}
+.wave{flex:1;min-width:68px;height:45px;padding:0;background:none;border:none;overflow:hidden;border-radius:0;color:#7aa2b6}
+.wave svg{width:100%;height:100%}
+.clock{font:12px var(--mono);color:var(--low);min-width:44px;text-align:right}
+.tags{gap:5px}
+.tags button{font-size:13px;padding:8px 12px;background:#0c1822;color:var(--low)}
+.tags button:hover{color:#fff}
+.tags .keep[aria-pressed=true]{background:#163f3d;border-color:var(--mint);color:var(--mint)}
+.tags .replace[aria-pressed=true]{background:#403223;border-color:var(--gold);color:var(--gold)}
+.tags .remove[aria-pressed=true]{background:#412728;border-color:var(--red);color:var(--red)}
+textarea{width:100%;resize:vertical;background:#0b151e;border:1px solid #3a5665;border-radius:7px;color:var(--fg);font:14px "Segoe UI",sans-serif;padding:9px;min-height:58px}
+.details{flex-basis:100%;margin-left:55px;display:grid;gap:8px}
+code{font:12px/1.5 var(--mono);overflow-wrap:anywhere;color:#a6c5ce}
+[hidden]{display:none!important}
+details{margin:17px 0;color:var(--low);font-size:14px}
+details p{margin-top:7px;max-width:88ch}
+#feedback{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:5;background:#193d43;color:#e7ffff;border:1px solid var(--mint);padding:12px 20px;border-radius:8px;box-shadow:0 5px 25px #02080dcc}
+#empty{padding:4em 0;text-align:center}
+#restore{font-size:13px}
+@media(max-width:925px){.preview{flex-basis:30%}.tags{width:100%;padding-left:55px}.tools nav{width:100%}main{padding:21px 18px 90px}.player{gap:9px}.desc{flex-basis:40%}}
+@media(max-width:580px){.preview{flex-basis:100%}.tags,.details{margin:0;padding:0}.tags button{padding:7px 9px}.player #current{order:-1;flex-basis:100%}.track{padding:12px}.actions small{text-align:left}.tools select{max-width:145px}nav button{padding:7px 9px}h1{font-size:32px}.actions .flex{flex-wrap:wrap}}
+</style>
+<main>
+<header>
+<div>
+<div class="brand"><svg width="25" height="17" viewBox="0 0 25 17" style="vertical-align:middle"><path d="M1 1L12 7L23 1 M5 8L12 12L19 8 M9 14L12 16L15 14" stroke="currentColor" fill="none" stroke-width="2"/></svg> DROPAMARINE</div>
+<h1>Sound review</h1>
+<p>Play a clip and tag it. Add a note to describe what should change.</p>
+</div>
+<div class="actions"><div class="flex"><button id="copy">Copy changes</button><button id="export" class="primary">Export review ↓</button></div>
+<small id="saved">Tags stay in this browser. Export to share.</small></div>
+</header>
+<div id="counts" class="end"><strong id="total"></strong><div class="flex"><span class="keep"></span><span class="replace"></span><span class="remove"></span></div></div>
+<div id="meter"><span></span><span></span><span></span></div>
+<div class="tools">
+<nav id="tabs" aria-label="Sound group"></nav>
+<input type="search" id="query" placeholder="Search clips or events" aria-label="Search sounds">
+<select id="filter" aria-label="Filter decisions"><option value="all">All decisions</option><option value="open">Untagged</option><option value="changes">Needs changes</option><option>Keep</option><option>Replace</option><option>Remove</option><option value="notes">With notes</option></select>
+</div>
+<div class="player">
+<button class="primary" id="next" title="Play the next untagged clip in this view">Play next ▶</button>
+<button id="stop" disabled>■ Stop</button>
+<div id="current" aria-live="polite">Choose a sound</div>
+<label><input type="checkbox" id="repeat"> Loop</label>
+<label title="Apply the configured gain at close range"><input id="mix" type="checkbox"> Game levels</label>
+<label class="flex">Volume <input type="range" min="0" max="100" value="35" id="volume"><output id="vol">35%</output></label>
+</div>
+<details><summary>Playback, shortcuts and sharing</summary>
+<p>Dropamarine contains the original effects. Weapons and Interface use the local Starsector installation. Separate entries let you flag one take or pitch without changing the others.</p>
+<p>Play next skips tagged clips. Click a waveform to seek. Loop repeats one clip. Game levels applies the configured volume at close range. Distance, overlapping fire, and random pitch changes are omitted.</p>
+<p>Use J and K for the previous and next visible clip, Space to stop or replay, and 1, 2, 3 to keep, replace or remove the selected clip. Click a selected tag again to clear it.</p>
+<p>Copy changes includes replacements, removals and notes. Export review saves a JSON file of all decisions. Send the text or file back to apply your choices. Tagging never edits the game.</p>
+<p><button id="restore">Import review</button><input type="file" id="import" accept=".json,application/json" hidden> Imported entries update matching clips only.</p>
+</details>
+<div id="clips"></div>
+<p id="empty" hidden>No matching clips. Try another search or filter.</p>
+<div id="feedback" role="status" hidden></div>
+</main>
+<script>
+const sounds=__SOUNDS__;
+const $=id=>document.getElementById(id);
+const tags=['Keep','Replace','Remove'], groups=['Dropamarine','Weapons','Interface'];
+const storage='dropamarine.sound.review.1';
+let review={}, group='All', visible=[], selected=null, active=null, sound=null, timer;
+try{review=JSON.parse(localStorage.getItem(storage)||'{}')||{}}catch{}
+const rows=new Map(), headings=new Map();
+const entry=s=>review[s.key]||{tag:'',note:''};
+function message(t){
+  $('feedback').textContent=t;$('feedback').hidden=false;
+  clearTimeout(timer);timer=setTimeout(()=>$('feedback').hidden=true,4200);
+}
+function save(){
+  try{localStorage.setItem(storage,JSON.stringify(review));$('saved').textContent='Saved in this browser · Export to share'}
+  catch{$('saved').textContent='Browser storage unavailable. Export before closing.'}
+}
+function data(){
+  return sounds.filter(s=>entry(s).tag||entry(s).note).map(s=>({
+    key:s.key,sound:s.title,event:s.event,file:s.file,pitch:s.pitch,tag:entry(s).tag,note:entry(s).note
+  }));
+}
+function counts(){
+  const n=tags.map(t=>sounds.filter(s=>entry(s).tag===t).length);
+  $('total').textContent=n.reduce((a,b)=>a+b,0)+' / '+sounds.length+' tagged';
+  tags.forEach((tag,i)=>{
+    $('counts').querySelector('.'+tag.toLowerCase()).textContent=n[i]+' '+tag.toLowerCase();
+    $('meter').children[i].style.width=100*n[i]/sounds.length+'%';
+  });
+}
+function setDecision(s,tag){
+  const old=entry(s);
+  review[s.key]={tag:old.tag===tag?'':tag,note:old.note};
+  save();refresh(s);filter();
+}
+function refresh(s){
+  const row=rows.get(s), e=entry(s);
+  row.querySelectorAll('[data-tag]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tag===e.tag));
+  row.querySelector('.notes').textContent=e.note?'Note •':'+ Note';
+}
+function match(s){
+  const q=$('query').value.trim().toLowerCase(), f=$('filter').value, e=entry(s);
+  return (group==='All'||group===s.group)&&[s.title,s.event,s.file,s.cue,e.note,s.variant].join(' ').toLowerCase().includes(q)&&
+    (f==='all'||f==='open'&&!e.tag||f==='changes'&&['Replace','Remove'].includes(e.tag)||f==='notes'&&e.note||f===e.tag);
+}
+function filter(){
+  visible=sounds.filter(match);
+  for(const s of sounds)rows.get(s).hidden=!visible.includes(s);
+  for(const g of groups){
+    const h=headings.get(g),n=visible.filter(s=>s.group===g).length;
+    h.hidden=!n;h.textContent=g+'   /   '+n;
+  }
+  $('empty').hidden=!!visible.length;
+  $('next').disabled=!visible.some(s=>!entry(s).tag);
+  if(active&&!visible.includes(active))stop();
+  counts();
+}
+function stop(){
+  if(sound){sound.pause();sound.onended=sound.onerror=sound.ontimeupdate=null;sound=null}
+  if(active){
+    const r=rows.get(active);r.classList.remove('playing');
+    r.querySelector('.play').innerHTML=playIcon;r.querySelector('.play').setAttribute('aria-label','Play '+active.title);
+    r.querySelector('.progress').setAttribute('width',0);
+  }
+  $('stop').disabled=true;active=null;$('current').textContent=selected?'Ready · '+selected.title:'Choose a sound';
+}
+function setVolume(){
+  $('vol').textContent=$('volume').value+'%';
+  if(sound)sound.volume=Math.min(1,$('volume').value/100*($('mix').checked?active.mix:1));
+}
+function play(s,at=0){
+  stop();
+  if(selected)rows.get(selected).classList.remove('focus');
+  selected=active=s;
+  const r=rows.get(s);r.classList.add('focus','playing');
+  r.querySelector('.play').textContent='■';r.querySelector('.play').setAttribute('aria-label','Stop '+s.title);
+  $('current').textContent=s.title+(s.variant?' · '+s.variant:'');
+  $('stop').disabled=false;
+  const a=sound=new Audio(s.src);
+  a.loop=$('repeat').checked;a.preservesPitch=false;a.playbackRate=s.pitch;setVolume();
+  if(at)a.currentTime=at*s.duration;
+  a.ontimeupdate=()=>r.querySelector('.progress').setAttribute('width',288*a.currentTime/s.duration);
+  const fail=()=>{if(sound===a){stop();message('Could not play '+s.file+'. Open SoundReview.html locally in Edge or Chrome and check the game path.')}};
+  a.onended=()=>{if(sound===a)stop()};a.onerror=fail;
+  a.play().catch(fail);
+}
+function step(by,skip=false){
+  if(!visible.length)return;
+  let i=visible.indexOf(selected);
+  if(i<0&&by<0)i=0;
+  for(let k=0;k<visible.length;k++){
+    i=(i+by+visible.length)%visible.length;
+    const s=visible[i];
+    if(skip&&entry(s).tag)continue;
+    rows.get(s).scrollIntoView({block:'center'});play(s);return;
+  }
+}
+const playIcon='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1l11 7-11 7z"/></svg>';
+for(const g of ['All',...groups]){
+  const b=document.createElement('button');
+  b.textContent=g+'  '+sounds.filter(s=>g==='All'||s.group===g).length;
+  b.setAttribute('aria-pressed',g===group);
+  b.onclick=()=>{
+    group=g;
+    for(const btn of $('tabs').children)btn.setAttribute('aria-pressed',btn===b);
+    filter();
+  };
+  $('tabs').append(b);
+}
+for(const g of groups){
+  const heading=document.createElement('h2');headings.set(g,heading);$('clips').append(heading);
+  for(const s of sounds.filter(s=>s.group===g)){
+    const r=document.createElement('article');r.className='track';rows.set(s,r);$('clips').append(r);
+    const id='w'+rows.size;
+    const path=s.peaks.map((p,i)=>'M'+(3*i+1)+' '+(32-p)+'v'+(2*p)).join('');
+    r.innerHTML='<button class="play">'+playIcon+'</button><div class="desc"><b></b><span class="take"></span><small></small></div>'+
+      '<div class="preview"><button class="wave" aria-label="Play from here"><svg viewBox="0 0 288 64" preserveAspectRatio="none">'+
+      '<defs><clipPath id="'+id+'"><rect class="progress" width="0" height="64"/></clipPath></defs>'+
+      '<path d="'+path+'" stroke="currentColor" stroke-width="2"/><path d="'+path+'" stroke="#fff" stroke-width="2" clip-path="url(#'+id+')"/></svg></button><span class="clock"></span></div>'+
+      '<div class="tags"></div><div class="details" hidden><code></code><textarea rows="2" maxlength="1500" aria-label="Notes" placeholder="What should change?"></textarea></div>';
+    r.querySelector('b').textContent=s.title;
+    r.querySelector('.take').textContent=s.variant;
+    r.querySelector('small').textContent=s.cue+(s.pitch===1?'':' · '+s.pitch+'× pitch')+(s.loop?' · Loop':'');
+    r.querySelector('code').textContent=s.event+'   /   '+s.file+'   /   '+Math.round(s.mix*1000)/10+'% gain';
+    r.querySelector('.clock').textContent=(s.duration/s.pitch).toFixed(2)+'s';
+    const button=r.querySelector('.play');
+    button.setAttribute('aria-label','Play '+s.title);
+    button.onclick=()=>active===s?stop():play(s);
+    r.querySelector('.wave').onclick=e=>{
+      const box=e.currentTarget.getBoundingClientRect();
+      play(s,e.detail?Math.min(.99,Math.max(0,(e.clientX-box.left)/box.width)):0);
+    };
+    for(const t of tags){
+      const b=document.createElement('button');b.dataset.tag=t;b.className=t.toLowerCase();
+      b.textContent=t;b.onclick=()=>setDecision(s,t);r.querySelector('.tags').append(b);
+    }
+    const details=r.querySelector('.details'),text=r.querySelector('textarea'),note=document.createElement('button');
+    note.className='notes';note.setAttribute('aria-expanded',false);
+    note.onclick=()=>{details.hidden=!details.hidden;note.setAttribute('aria-expanded',!details.hidden);if(!details.hidden)text.focus()};
+    text.value=entry(s).note;
+    text.oninput=()=>{review[s.key]={tag:entry(s).tag,note:text.value};save();refresh(s)};
+    text.onchange=filter;
+    r.querySelector('.tags').append(note);refresh(s);
+  }
+}
+$('query').oninput=$('filter').onchange=filter;
+$('next').onclick=()=>step(1,true);
+$('stop').onclick=stop;
+$('repeat').onchange=()=>{if(sound)sound.loop=$('repeat').checked};
+$('mix').onchange=$('volume').oninput=setVolume;
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.target.matches('textarea,input,select'))return;
+  if(e.key==='Escape'){stop();return}
+  if(e.key==='j'||e.key==='k')step(e.key==='j'?-1:1);
+  else if(selected&&visible.includes(selected)){
+    if(e.key===' '){e.preventDefault();active?stop():play(selected)}
+    if(['1','2','3'].includes(e.key))setDecision(selected,tags[Number(e.key)-1]);
+  }
+});
+$('copy').onclick=async()=>{
+  const changes=data().filter(d=>['Remove','Replace'].includes(d.tag)||d.note);
+  if(!changes.length)return message('Tag a clip for removal or replacement, or add a note first.');
+  const text=changes.map(d=>[d.tag||'Note',d.sound,d.key,d.file,d.pitch+'x',d.note].filter(Boolean).join(' | ')).join('\n');
+  try{await navigator.clipboard.writeText(text);message('Copied '+changes.length+' entries. Paste them in chat.')}
+  catch{window.prompt('Copy the changes below or export the review.',text)}
+};
+$('export').onclick=()=>{
+  const file=new Blob([JSON.stringify({version:1,decisions:data()},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='Dropamarine-sound-review.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+};
+$('restore').onclick=()=>$('import').click();
+$('import').onchange=async e=>{
+  try{
+    const file=e.target.files[0];if(!file)return;
+    const d=JSON.parse(await file.text());
+    if(d.version!==1||!Array.isArray(d.decisions))throw Error();
+    let n=0;
+    for(const item of d.decisions){
+      if(!item)continue;
+      const s=sounds.find(s=>s.key===item.key&&s.file===item.file&&s.pitch===item.pitch);
+      if(!s||!['',...tags].includes(item.tag)||typeof item.note!=='string')continue;
+      review[s.key]={tag:item.tag,note:item.note.slice(0,1500)};
+      rows.get(s).querySelector('textarea').value=entry(s).note;refresh(s);n++;
+    }
+    save();filter();message('Imported '+n+' entries.');
+  }catch{message('Choose an exported Dropamarine sound review JSON file.')}
+  e.target.value='';
+};
+filter();
+</script>
+</html>

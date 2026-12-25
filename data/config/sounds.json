@@ -1,0 +1,26 @@
+{
+    "dropamarine_burst":[
+        {"file":"sounds/dropamarine/burst_1.ogg","pitch":1,"volume":0.9},
+        {"file":"sounds/dropamarine/burst_2.ogg","pitch":1,"volume":0.9},
+        {"file":"sounds/dropamarine/burst_3.ogg","pitch":1,"volume":0.9}
+    ],
+    "dropamarine_blast":[
+        {"file":"sounds/dropamarine/blast_1.ogg","pitch":1,"volume":1},
+        {"file":"sounds/dropamarine/blast_2.ogg","pitch":1,"volume":1},
+        {"file":"sounds/dropamarine/blast_3.ogg","pitch":1,"volume":1}
+    ],
+    "dropamarine_fuel":[
+        {"file":"sounds/dropamarine/fuel_1.ogg","pitch":1,"volume":1},
+        {"file":"sounds/dropamarine/fuel_2.ogg","pitch":1,"volume":1}
+    ],
+    "dropamarine_collapse":[
+        {"file":"sounds/dropamarine/collapse_1.ogg","pitch":1,"volume":1},
+        {"file":"sounds/dropamarine/collapse_2.ogg","pitch":1,"volume":1}
+    ],
+    "dropamarine_liftoff":[
+        {"file":"sounds/dropamarine/liftoff.ogg","pitch":1,"volume":0.9}
+    ],
+    "dropamarine_flame":[
+        {"file":"sounds/dropamarine/flame_loop.ogg","pitch":1,"volume":0.9}
+    ]
+}

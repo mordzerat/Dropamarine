@@ -1,0 +1,10 @@
+{
+  "id": "dropamarine",
+  "name": "Dropamarine",
+  "author": "mordzerat",
+  "version": "0.3.10",
+  "gameVersion": "0.98.5a-RC10",
+  "description": "Land troops from your fleet and command marines, tanks and mechs in real-time raids and planetary invasions.",
+  "jars": ["jars/Dropamarine.jar"],
+  "modPlugin": "dropamarine.DropamarinePlugin"
+}

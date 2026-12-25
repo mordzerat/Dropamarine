@@ -1,0 +1,8 @@
+/AGENTS.md
+/build/
+/release/*.zip
+/.idea/
+*.iml
+*.class
+/release/*.zip.sha256
+/tools/__pycache__/
