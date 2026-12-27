@@ -1,10 +1,12 @@
 # Dropamarine
 
-Dropamarine adds optional real-time strategy battles to raids and planetary invasions in [Starsector 0.98.5a](https://fractalsoftworks.com/2026/11/11/starsector-0-98-5a-release/). Land marines, heavy infantry, tanks and mechs from your fleet, then fight for the colony yourself.
+**Dropamarine 0.3.10** is built for **Starsector 0.98.5a-RC10**.
 
-It works with the vanilla campaign and with [Nexerelin](https://fractalsoftworks.com/forum/index.php?topic=9175.0). It does not override Nexerelin: its own ground battles stay in the menu, and Dropamarine is an alternative you can choose for each attack.
+Command marines, heavy infantry, tanks and mechs in real time. Raid a colony for specific objectives and get your troops back to the ships, or invade and fight for control of the planet.
 
-![An invasion in progress: squads advance on the spaceport and headquarters of a desert colony](docs/battle.png)
+Dropamarine works in the vanilla campaign and with [Nexerelin](https://fractalsoftworks.com/forum/index.php?topic=9175.0). You can choose between Dropamarine and Nexerelin's ground battles for each invasion.
+
+![Tanks and mechs cover advancing marines as they assault the spaceport on Frostline. The command bar shows available reinforcements and withdrawal controls.](docs/battle.png)
 
 [Install](#install) · [First battle](#your-first-battle) · [Units](#units) · [Controls](#controls) · [Questions](#questions) · [More](#more)
 
@@ -24,7 +26,7 @@ It works with the vanilla campaign and with [Nexerelin](https://fractalsoftworks
 
 ## Install
 
-You need Starsector 0.98.5a-RC10. Nexerelin is optional.
+The [Starsector release announcement](https://fractalsoftworks.com/2026/11/11/starsector-0-98-5a-release/) lists **0.98.5a**. The exact game build required by this mod is **0.98.5a-RC10**. Nexerelin is optional.
 
 1. Extract the complete ZIP into Starsector's `mods` folder.
 2. Enable **Dropamarine** in the launcher and start the game.
