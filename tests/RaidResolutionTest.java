@@ -9,6 +9,7 @@ import com.fs.starfarer.api.impl.PlayerFleetPersonnelTracker;
 import com.fs.starfarer.api.impl.campaign.CoreReputationPlugin.*;
 import com.fs.starfarer.api.impl.campaign.graid.*;
 import com.fs.starfarer.api.impl.campaign.ids.MemFlags;
+import com.fs.starfarer.api.impl.campaign.rulecmd.DropamarineLaunch;
 import com.fs.starfarer.api.impl.campaign.rulecmd.salvage.MarketCMD;
 import com.fs.starfarer.api.loading.IndustrySpecAPI;
 import com.fs.starfarer.api.util.Misc;
@@ -17,6 +18,7 @@ import com.fs.starfarer.api.util.Misc;
 public class RaidResolutionTest extends CampaignTest {
     final List<Object> options=new ArrayList<>(List.of(MarketCMD.RAID_CONFIRM));
     int performed,disruptions;
+    TacticalPanel preview;
     void prepare(boolean identified){
         setup();
         hostile=false;transponder=identified;
@@ -29,7 +31,7 @@ public class RaidResolutionTest extends CampaignTest {
                 var envelope=(RepActionEnvelope)a[0];
                 var impact=(CustomRepImpact)envelope.param;
                 assert envelope.action==RepActions.CUSTOM&&a[1].equals(enemy.getId());
-                assert impact.delta==-.04f&&impact.ensureAtBest==(identified?RepLevel.HOSTILE:null);
+                assert impact.delta==-.01f*market.getSize()&&impact.ensureAtBest==(identified?RepLevel.HOSTILE:null);
                 reputationHits++;return null;
             }));
         var target=mock(SectorEntityToken.class,(n,a)->switch(n){
@@ -48,6 +50,12 @@ public class RaidResolutionTest extends CampaignTest {
             case "getInteractionTarget" -> target;
             case "getOptionPanel" -> panel;
             case "getTextPanel" -> text;
+            case "getVisualPanel" -> mock(VisualPanelAPI.class,(k,b)->k.equals("showImagePortion")?null:fail(k));
+            case "showCustomVisualDialog" -> {
+                assert preview==null;
+                preview=(TacticalPanel)((TacticalPanel.Window)a[2]).getCustomPanelPlugin();
+                yield null;
+            }
             default -> fail(n);
         });
         orbit.add(mock(CampaignFleetAPI.class,(n,a)->switch(n){
@@ -55,6 +63,32 @@ public class RaidResolutionTest extends CampaignTest {
             case "getMemoryWithoutUpdate" -> mem;
             default -> fail(n);
         }));
+    }
+    TacticalPanel launch(){
+        var command=new DropamarineLaunch();
+        assert command.execute("dm_raid",current,Misc.tokenize("handlesRaid"),Map.of());
+        assert command.execute("dm_raid",current,Misc.tokenize("raid"),Map.of());
+        assert preview.planning&&temp.raidLoot==null&&reputationHits==0;
+        return preview;
+    }
+    // This test runs with no Nexerelin classes on the classpath.
+    void stationChoice(boolean automatic){
+        stationMarket=true;
+        prepare(true);
+        temp.canRaid=true;temp.canBombard=false;temp.raidMult=.36f;
+        var fuel=new CommodityGroundRaidObjectivePluginImpl(market,"fuel"){
+            @Override public boolean withContinueBeforeResult(){return true;}
+        };
+        fuel.setSource(pop);
+        fuel.setMarinesAssigned(4);
+        temp.objectives=List.of(fuel);
+        if(!automatic){
+            assert launch().b.world.station()&&marines==100;
+            return;
+        }
+        assert new DropamarineLaunch().execute("dm_auto_raid",current,Misc.tokenize("autoRaid"),Map.of("local",mem));
+        assert preview==null&&reputationHits==1&&spoils.get("fuel")>0&&marines==100-temp.marinesLost;
+        assert options.equals(List.of(MarketCMD.RAID_CONFIRM_CONTINUE));
     }
     GroundRaidObjectivePlugin mission(boolean secured){
         return mock(GroundRaidObjectivePlugin.class,(n,a)->switch(n){
@@ -136,6 +170,8 @@ public class RaidResolutionTest extends CampaignTest {
     }
     public static void main(String[] args){
         init();
+        new RaidResolutionTest().stationChoice(false);
+        new RaidResolutionTest().stationChoice(true);
         new RaidResolutionTest().raid(false);
         new RaidResolutionTest().raid(true);
         new RaidResolutionTest().failed();

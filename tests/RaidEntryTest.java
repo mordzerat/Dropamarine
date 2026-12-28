@@ -5,6 +5,8 @@ import com.fs.starfarer.api.campaign.*;
 import com.fs.starfarer.api.impl.campaign.graid.GroundRaidObjectivePlugin;
 import com.fs.starfarer.api.impl.campaign.rulecmd.DropamarineLaunch;
 import com.fs.starfarer.api.impl.campaign.rulecmd.salvage.MarketCMD;
+import com.fs.starfarer.api.impl.campaign.rulecmd.salvage.Nex_MarketCMD;
+import com.fs.starfarer.api.util.Misc;
 import exerelin.campaign.InvasionRound;
 import exerelin.campaign.intel.groundbattle.GroundBattleIntel;
 import static dropamarine.DropamarinePlugin.*;
@@ -13,8 +15,8 @@ import static dropamarine.DropamarinePlugin.*;
 public class RaidEntryTest extends CampaignTest {
     final Set<Object> options=new LinkedHashSet<>();
     final LandingOption hook=new LandingOption();
-    final Set<Object> nativeChoices=Set.of(MarketCMD.RAID_CONFIRM,MarketCMD.RAID_CONFIRM_STORY,MarketCMD.RAID_NEVER_MIND);
-    boolean disabled,warning;
+    final List<Object> nativeChoices=List.of(MarketCMD.RAID_CONFIRM,MarketCMD.RAID_CONFIRM_STORY,MarketCMD.RAID_NEVER_MIND);
+    boolean disabled,warning,renamed;
     int assigned=2;
     TacticalPanel preview;
 
@@ -30,13 +32,18 @@ public class RaidEntryTest extends CampaignTest {
     void menu(){
         var panel=mock(OptionPanelAPI.class,(n,a)->switch(n){
             case "hasOption" -> options.contains(a[0]);
+            case "setOptionText" -> {
+                assert !renamed&&a[0].equals("Launch raid (Dropamarine)")&&a[1].equals(MarketCMD.RAID_CONFIRM);
+                renamed=true;yield null;
+            }
+            case "setTooltip" -> {assert a[0].equals(MarketCMD.RAID_CONFIRM);yield null;}
             case "addOption" -> {
-                assert a[1].equals(RAID_OPTION)&&options.add(a[1]):"duplicate or misplaced option";
+                assert a[0].equals("Auto-resolve raid")&&a[1].equals(AUTO_RAID)&&options.add(a[1]):"duplicate or misplaced option";
                 yield null;
             }
-            case "setEnabled" -> {assert a[0].equals(RAID_OPTION);disabled=!(boolean)a[1];yield null;}
+            case "setEnabled" -> {assert a[0].equals(MarketCMD.RAID_CONFIRM);disabled=!(boolean)a[1];yield null;}
             case "addOptionConfirmation" -> {
-                assert a[0].equals(RAID_OPTION)&&!warning&&a[1].toString().contains("transponder");
+                assert a[0].equals(AUTO_RAID)&&!warning&&a[1].toString().contains("transponder");
                 warning=true;yield null;
             }
             default -> fail(n);
@@ -55,13 +62,18 @@ public class RaidEntryTest extends CampaignTest {
     }
     void confirm(){
         options.clear();options.addAll(nativeChoices);
-        disabled=warning=false;
+        disabled=warning=renamed=false;
         hook.advance(0);hook.advance(0);
-        assert options.containsAll(nativeChoices)&&!options.contains(OPTION);
+        assert List.copyOf(options).subList(0,3).equals(nativeChoices)&&!options.contains(OPTION);
+        assert renamed==!temp.nonMarket&&options.contains(AUTO_RAID)==renamed;
+        assert new DropamarineLaunch().execute("dm_raid",current,Misc.tokenize("handlesRaid"),Map.of())==renamed;
     }
-    void check(boolean enabled){
+    void check(boolean enabled,boolean station){
+        stationMarket=station;
         nexEnabled=enabled;
         setup();menu();
+        assert raidResolver().getClass()==(enabled?Nex_MarketCMD.class:MarketCMD.class);
+        if(station)assert !colony(market)&&landing(market).reason()!=null;
         hostile=false;
         temp.canRaid=true;temp.canBombard=false;
         temp.raidType=enabled?MarketCMD.RaidType.DISRUPT:MarketCMD.RaidType.VALUABLE;
@@ -74,20 +86,20 @@ public class RaidEntryTest extends CampaignTest {
             options.clear();options.add(id);hook.advance(0);
             assert options.equals(Set.of(id));
         }
-        temp.nonMarket=true;confirm();assert options.equals(nativeChoices);
+        temp.nonMarket=true;confirm();assert List.copyOf(options).equals(nativeChoices);
         temp.nonMarket=false;
-        list.clear();confirm();assert disabled&&!warning;
+        list.clear();confirm();assert disabled&&warning;
         list.add(chosen);
         if(enabled){
             InvasionRound.permitted=false; // A protected colony can still allow native raids.
             var battle=new GroundBattleIntel();
             GroundBattleIntel.ongoing=battle;
             confirm();
-            assert disabled&&!warning&&battle.cancellations==0&&GroundBattleIntel.ongoing==battle;
+            assert disabled&&warning&&battle.cancellations==0&&GroundBattleIntel.ongoing==battle;
             GroundBattleIntel.ongoing=null;
         }
         for(int count:new int[]{0,1}){
-            assigned=count;confirm();assert disabled&&!warning;
+            assigned=count;confirm();assert disabled&&warning;
         }
         assigned=2;
         temp.canRaid=false;assert raidBlock(market)!=null;temp.canRaid=true;
@@ -96,10 +108,13 @@ public class RaidEntryTest extends CampaignTest {
         marines=0;assert raidBlock(market)!=null;marines=100;
         var ship=ships.remove(0);assert raidBlock(market)!=null;ships.add(ship);
         hostile=true;confirm();assert !disabled&&!warning;hostile=false;
-        transponder=false;confirm();assert options.contains(RAID_OPTION)&&!disabled&&!warning;
+        transponder=false;confirm();assert options.contains(AUTO_RAID)&&!disabled&&!warning;
         transponder=true;confirm();assert !disabled&&warning&&raidBlock(market)==null;
-        assert new DropamarineLaunch().execute("dm_raid",current,com.fs.starfarer.api.util.Misc.tokenize("raid"),Map.of());
+        assert new DropamarineLaunch().execute("dm_raid",current,Misc.tokenize("raid"),Map.of());
         assert preview.planning&&!preview.b.started&&preview.b.raid!=null;
+        assert preview.b.world.station()==station;
+        assert preview.session.planetName.equals(station?orbital.getName():planet.getName());
+        if(station)assert preview.b.features.stream().noneMatch(Battle.Feature::rocks);
         assert preview.b.raid.sabotage==(temp.raidType==MarketCMD.RaidType.DISRUPT);
         assert preview.b.raid.total()==1&&preview.b.raid.objectiveName(0).equals(chosen.getNameOverride());
         assert preview.session.market==market&&preview.session.plan.pending()==null;
@@ -116,8 +131,8 @@ public class RaidEntryTest extends CampaignTest {
     }
     public static void main(String[] args){
         init();
-        new RaidEntryTest().check(false);
-        new RaidEntryTest().check(true);
-        System.out.println("Vanilla and Nex raid confirmation, quick raids, native selection identity and preview cancellation passed.");
+        for(boolean nex:new boolean[]{false,true})for(boolean station:new boolean[]{false,true})
+            new RaidEntryTest().check(nex,station);
+        System.out.println("Vanilla and Nex planet and station quick raids, first option, native selection identity and preview cancellation passed.");
     }
 }

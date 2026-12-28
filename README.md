@@ -1,6 +1,6 @@
 # Dropamarine
 
-**Dropamarine 0.3.10** is built for **Starsector 0.98.5a-RC10**.
+**Dropamarine 0.3.12** is built for **Starsector 0.98.5a-RC10**.
 
 Command marines, heavy infantry, tanks and mechs in real time. Raid a colony for specific objectives and get your troops back to the ships, or invade and fight for control of the planet.
 
@@ -14,12 +14,13 @@ Dropamarine works in the vanilla campaign and with [Nexerelin](https://fractalso
 
 | | Without Nexerelin | With Nexerelin |
 | --- | --- | --- |
-| **Raids** | **Lead raid (Dropamarine)** appears next to the normal launch | The same |
+| **Raids** | **Launch raid (Dropamarine)** opens tactical planning for colonies and stations with their own markets | The same |
 | **Invasions** | **Launch ground invasion** adds planetary conquest to the vanilla campaign | **Invade [colony] (Dropamarine)** appears alongside Nexerelin's own invasion |
 | **Garrison** | Estimated from the colony's size, stability and defenses | Nexerelin's own defender counts |
 | **Conquest** | Annex, transfer, liberate, plunder or leave | The same choices, using Nexerelin's rules for changing ownership |
 
 - **Battlefields built from the colony.** Its industries become the objectives, and its conditions set the terrain.
+- **Fleet strength.** Compare deployment points (DP) on the encounter screen. Hover over a fleet's total to see ship counts and DP by class.
 - **Infantry and armor.** Infantry clear buildings room by room. Tanks and mechs hold the streets or bring the walls down.
 - **Up to 1,000 units.** Give orders yourself or let squads advance on their own. You can pause at any time.
 - **Real stakes.** Troops, heavy armaments and food come from your cargo. Losses are permanent, and survivors return to the fleet.
@@ -31,13 +32,13 @@ The [Starsector release announcement](https://fractalsoftworks.com/2026/11/11/st
 1. Extract the complete ZIP into Starsector's `mods` folder.
 2. Enable **Dropamarine** in the launcher and start the game.
 
-Version 0.3.10 is a development build. Try it in a campaign you can afford to lose before using it in one you care about.
+Version 0.3.12 is a development build. Try it in a campaign you can afford to lose before using it in one you care about.
 
 ## Your first battle
 
 Bring marines, food and at least one active ship. Heavy armaments let you field heavy infantry, tanks and mechs.
 
-**Raid:** Dock with a colony and open **Consider your military options**, then **Launch a raid**. Pick your targets as usual, then choose **Lead raid (Dropamarine)** on the final screen. Capture a gold site, press **X** and get at least one marine back to the ships.
+**To raid a colony or station**, open **Consider your military options**, then **Launch a raid**. Assign marines to your objectives and click **Select**. Choose **1. Launch raid (Dropamarine)** on the confirmation screen. Capture a gold site, press **X** and get at least one marine back to the ships.
 
 **Invasion:** Defeat any station or fleet guarding the colony. Under **Consider your military options**, choose **Launch ground invasion**, or **Invade [colony] (Dropamarine)** with Nexerelin. Take every objective or break the garrison's morale to win.
 
@@ -91,7 +92,7 @@ Each side can have 400 to 600 deployment points on the ground, depending on rela
 No. You choose between them for each invasion. If you have opened a Nexerelin invasion but nobody has landed yet, you can still switch it to Dropamarine.
 
 **Do I have to fight every raid in real time?**
-No. The normal raid launch and its story point option are still there.
+No. Choose **Auto-resolve raid** for the usual campaign outcome. The covert story point option also uses the game's automatic resolution.
 
 **Which colonies can I invade?**
 Hidden markets, gas giants and your own colonies are excluded. Without Nexerelin, you must be hostile to the owner. With it, Nexerelin's rules decide who can be invaded.

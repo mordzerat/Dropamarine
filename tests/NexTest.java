@@ -27,6 +27,8 @@ public class NexTest {
             var def=api("campaign.intel.groundbattle.GroundUnitDef");
             var commodity=api("campaign.intel.groundbattle.GroundUnitDef$GroundUnitCommodity");
             var menu=Class.forName("com.fs.starfarer.api.impl.campaign.rulecmd.salvage.Nex_MarketCMD",false,NexTest.class.getClassLoader());
+            assert com.fs.starfarer.api.impl.campaign.rulecmd.salvage.MarketCMD.class.isAssignableFrom(menu);
+            lookup.findConstructor(menu,MethodType.methodType(void.class));
             lookup.findStatic(menu,"prepIntel",MethodType.methodType(battle,MarketAPI.class));
             lookup.findStatic(utils,"estimateDefenderCounts",MethodType.methodType(float[].class,battle,boolean.class));
             lookup.findStatic(utils,"getGarrisonDamageMemory",MethodType.methodType(float.class,MarketAPI.class));

@@ -47,7 +47,7 @@ if ($Test -or $Package -or $Benchmark) {
         & "$Jdk\bin\java.exe" -ea '-Djava.awt.headless=true' -classpath "$work\tests;$jar;$core;$mockNex" "dropamarine.$testName"
         if ($LASTEXITCODE) { throw "$testName failed" }
     }
-    foreach ($testName in 'InterfaceFontTest','InteriorTest','CommandTest','SquadTest','ConquestTest','CampaignTest','OwnershipTest','DropshipTest','NexTest','RaidBattleTest','WithdrawalTest','RaidResolutionTest','TerrainTest','FlankTest','AmbushTest','InterceptionTest','TacticsTest','ArmorFormationTest','ArmorSpacingTest','PanelTest','ReinforcementTest','BattleTest','MotionTest','PropTest','WeaponTest') {
+    foreach ($testName in 'InterfaceFontTest','FleetReadoutTest','InteriorTest','CommandTest','SquadTest','ConquestTest','CampaignTest','OwnershipTest','DropshipTest','NexTest','RaidBattleTest','WithdrawalTest','RaidResolutionTest','TerrainTest','FlankTest','AmbushTest','InterceptionTest','TacticsTest','ArmorFormationTest','ArmorSpacingTest','PanelTest','ReinforcementTest','BattleTest','MotionTest','PropTest','WeaponTest') {
         & "$Jdk\bin\java.exe" -ea '-Djava.awt.headless=true' "-Ddropamarine.core=$Game\starsector-core" -classpath "$work\tests;$jar;$core" "dropamarine.$testName" "$PSScriptRoot"
         if ($LASTEXITCODE) { throw "$testName failed" }
     }

@@ -26,7 +26,10 @@ public final class Battle {
     static final int MOVE=1, ATTACK_MOVE=2, HOLD=3, FOCUS=4;
     static final int RUNNING=0, WON=1, LOST=2, RETREAT=3;
     public record Site(String id,String name,int defense,boolean damaged){}
-    public record World(String name,int size,int seed,int biome,float stability,List<Site> sites){}
+    static final int STATION=8;
+    public record World(String name,int size,int seed,int biome,float stability,List<Site> sites){
+        boolean station(){return biome==STATION;}
+    }
     static class Base {
         final Site site;
         // Half size of the building itself, and of the walled compound around it.

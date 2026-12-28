@@ -1,3 +1,5 @@
 id,trigger,conditions,script,text,options,notes
 dm_launch,DialogOptionSelected,$option == dropamarine_land,DropamarineLaunch,,,
-dm_raid,DialogOptionSelected,$option == dropamarine_raid,DropamarineLaunch raid,,,
+dm_raid,DialogOptionSelected,"$option == mktRaidConfirm score:3
+DropamarineLaunch handlesRaid",DropamarineLaunch raid,,,
+dm_auto_raid,DialogOptionSelected,$option == dropamarine_auto_raid,DropamarineLaunch autoRaid,,,

@@ -6,6 +6,7 @@ import com.fs.starfarer.api.campaign.econ.*;
 import com.fs.starfarer.api.campaign.listeners.ColonyPlayerHostileActListener;
 import com.fs.starfarer.api.campaign.listeners.GroundRaidObjectivesListener;
 import com.fs.starfarer.api.campaign.listeners.ListenerManagerAPI;
+import com.fs.starfarer.api.campaign.listeners.MarineLossesStatModifier;
 import com.fs.starfarer.api.campaign.rules.MemoryAPI;
 import com.fs.starfarer.api.characters.MutableCharacterStatsAPI;
 import com.fs.starfarer.api.combat.MutableStat;
@@ -79,6 +80,9 @@ public class CampaignTest {
     MarketCMD.TempData reportedRaid;
     final Map<String,Integer> spoils=new HashMap<>();
     final CargoAPI loot=mock(CargoAPI.class,(n,a)->switch(n){
+        case "getTotalCrew" -> 0;
+        case "getFuel" -> spoils.getOrDefault("fuel",0).floatValue();
+        case "getSpaceUsed" -> 0f;
         case "getCredits" -> new com.fs.starfarer.api.util.MutableValue();
         case "addCommodity" -> {spoils.merge((String)a[0],((Number)a[1]).intValue(),Integer::sum);yield null;}
         case "getCommodityQuantity" -> spoils.getOrDefault(a[0],0).floatValue();
@@ -115,6 +119,15 @@ public class CampaignTest {
     });
     final List<CampaignFleetAPI> orbit=new ArrayList<>();
     final List<com.fs.starfarer.api.fleet.FleetMemberAPI> ships=new ArrayList<>();
+    boolean stationMarket;
+    final SectorEntityToken orbital=mock(SectorEntityToken.class,(n,a)->switch(n){
+        case "getName" -> "Naeran Orbital Storage & Resupply";
+        case "getMemoryWithoutUpdate" -> mem;
+        case "getContainingLocation" -> mock(LocationAPI.class,(k,b)->orbit);
+        case "getLocation" -> new org.lwjgl.util.vector.Vector2f();
+        case "getRadius" -> 1f;
+        default -> fail(n);
+    });
     final PlanetAPI planet=mock(PlanetAPI.class,(n,a)->switch(n){
         case "getName" -> "Sandstone Prime";
         case "getMemoryWithoutUpdate" -> mem;
@@ -177,8 +190,10 @@ public class CampaignTest {
         case "getSubmarket","getAdmin" -> null;
         case "addSubmarket" -> {submarkets.add((String)a[0]);yield null;}
         case "removeSubmarket" -> {submarkets.remove(a[0]);yield null;}
-        case "getId","getName" -> "Sandstone";
-        case "getPlanetEntity","getPrimaryEntity" -> planet;
+        case "getId" -> stationMarket?"naera_station_market":"Sandstone";
+        case "getName" -> stationMarket?orbital.getName():"Sandstone";
+        case "getPlanetEntity" -> stationMarket?null:planet;
+        case "getPrimaryEntity" -> stationMarket?orbital:planet;
         case "getConnectedEntities" -> Set.of();
         case "getCondition" -> mock(MarketConditionAPI.class,(k,b)->unrest);
         case "getCommodityData" -> commodity((String)a[0]);
@@ -186,8 +201,9 @@ public class CampaignTest {
         case "getIndustries" -> facilities;
         case "getIndustry" -> pop;
         case "getMemoryWithoutUpdate" -> mem;
-        case "getSize" -> 4;
+        case "getSize" -> stationMarket?6:4;
         case "getStabilityValue" -> 6f;
+        case "getHazardValue" -> 1f;
         case "getSubmarketsCopy" -> List.of();
         case "isPlayerOwned" -> annex;
         case "setPlayerOwned" -> {annex=(boolean)a[0];yield null;}
@@ -267,7 +283,8 @@ public class CampaignTest {
             case "getListenerManager" -> mock(ListenerManagerAPI.class,(k,b)->switch(k){
                 case "addListener" -> {raidListeners.add((GroundRaidObjectivesListener)b[0]);yield null;}
                 case "getListeners" -> b[0]==ColonyPlayerHostileActListener.class?List.of(listener):
-                    b[0]==GroundRaidObjectivesListener.class?raidListeners:fail(k);
+                    b[0]==GroundRaidObjectivesListener.class?raidListeners:
+                    b[0]==MarineLossesStatModifier.class?List.of():fail(k);
                 default -> fail(k);
             });
             case "adjustPlayerReputation" -> {

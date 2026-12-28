@@ -7,6 +7,7 @@ import com.fs.starfarer.api.impl.PlayerFleetPersonnelTracker;
 import com.fs.starfarer.api.impl.campaign.econ.RecentUnrest;
 import com.fs.starfarer.api.impl.campaign.ids.MemFlags;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
+import com.fs.starfarer.api.impl.campaign.rulecmd.salvage.MarketCMD;
 import com.fs.starfarer.api.impl.campaign.rulecmd.salvage.Nex_MarketCMD;
 import dropamarine.DropamarinePlugin.Landing;
 import exerelin.campaign.AllianceManager;
@@ -20,6 +21,11 @@ import exerelin.utilities.NexUtilsMarket;
 
 // Loaded only when Nexerelin is enabled. Never start a parallel Nex ground battle.
 final class NexBridge {
+    // Verifying the return type loads Nex_MarketCMD. Keep that dependency out
+    // of the bridge until a player with Nex enabled selects auto-resolve.
+    static final class Raid {
+        static MarketCMD resolver(){return new Nex_MarketCMD();}
+    }
     /** Nex scales raid unrest by force, assigned tokens and existing unrest.
      * Keep the live raid data instead of initializing a second Nex_MarketCMD. */
     static void raidUnrest(MarketAPI market,float force,int tokens){

@@ -24,7 +24,8 @@ final class Landscape {
     private final boolean forest;
 
     Landscape(Battle b){
-        int biome=b.world.biome();
+        // Use the grey palette and minimap tint for station decking.
+        int biome=b.world.station()?2:b.world.biome();
         Random r=new Random(5323L*b.world.seed()+39);
         colors=COLORS[biome];
         forest=biome==0||biome==6;
@@ -35,6 +36,7 @@ final class Landscape {
         // same type can sit in different parts of the river bed.
         w=380+r.nextInt(133);h=348+r.nextInt(165);
         u=512*(biome%4)+r.nextInt(513-w);v=1024+512*(biome/4)+r.nextInt(513-h);
+        if(b.world.station())return;
         float wind=r.nextFloat()*1.4f-.7f;
         for(int i=0;i<b.w*b.h/245;i++){
             float x=r.nextFloat()*b.w,y=r.nextFloat()*b.h,span=9+r.nextFloat()*27;
@@ -104,6 +106,19 @@ final class Landscape {
 
     void surface(Canvas g,TacticalPanel p){
         float z=p.zoom;
+        if(p.b.world.station()){
+            // The same worn surface pass used by the roads also covers the deck.
+            g.fill(p.sx(0),p.sy(0),p.b.w*z,p.b.h*z,0xff222831);
+            for(int j=0;j<p.b.h;j+=8)for(int i=0;i<p.b.w;i+=12){
+                float x=p.sx(i),y=p.sy(j),width=Math.min(12,p.b.w-i)*z,height=Math.min(8,p.b.h-j)*z;
+                if(x+width<0||x>1200||y+height<65||y>568)continue;
+                float seam=Math.max(.5f,.09f*z);
+                g.fill(x,y,width-seam,height-seam,(i*13+j*7)%17<6?0xff4c5258:0xff444b52);
+                g.fill(x,y,width-seam,seam,0xff626970);
+                if(z>=5&&width>4*z)g.fill(x+z,y,2*z,seam,0xff89b3bf);
+            }
+            return;
+        }
         g.quad(p.sx(0),p.sy(0),p.b.w*z,p.b.h*z,0,u,v,w,h,WHITE);
         for(Wash d:washes){
             float x=p.sx(d.x),y=p.sy(d.y),w=d.w*z,h=d.h*z;

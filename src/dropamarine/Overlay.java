@@ -275,7 +275,7 @@ final class Overlay {
         g.panel(0,0,1200,TOP);g.panel(0,BOTTOM,1200,720-BOTTOM);
         g.fill(194,6,1,53,EDGE);g.fill(422,6,1,53,EDGE);g.fill(650,6,1,53,EDGE);
         location(g,p.session==null?b.world.name():p.session.planetName,b.world.size());
-        g.right(b.raid==null?"Invasion":"Raid",183,36,BODY,TEXT);
+        g.right(b.raid==null?"Invasion":b.world.station()?"Station raid":"Raid",183,36,BODY,TEXT);
         morale(g,p,0,"Force morale",209,CYAN);morale(g,p,1,"Garrison morale",437,RED);
         g.text((p.extracting()?b.withdrawal.left(b):b.landed-personnel(b.loss[0]))+" active",209,39,BODY,TEXT);
         g.right(p.extracting()?b.withdrawal.recovered+" aboard":b.used[0]+" / "+b.share+" DP",407,39,BODY,TEXT);

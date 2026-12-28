@@ -18,7 +18,7 @@ import static dropamarine.Battle.*;
 
 /** Drive the tactical panel through landing, partial success, evacuation and settlement. */
 public class RaidCampaignTest extends RaidResolutionTest {
-    int postRaid,shown;
+    int postRaid,shown,initialMarines;
     // Run the game's actual continuation and listener dispatch. Stand in for the
     // campaign rules database and the screen where the player picks up cargo.
     void continueRaid(GroundRaidObjectivePlugin chosen,boolean sabotage){
@@ -33,8 +33,9 @@ public class RaidCampaignTest extends RaidResolutionTest {
             assert n.equals("reportRaidObjectivesAchieved")&&a[1]==current;
             var result=(GroundRaidObjectivesListener.RaidResultData)a[0];
             assert result.market==market&&result.objectives.equals(List.of(chosen));
-            assert result.marinesLost==200-marines&&result.xpGained==playerXP;
-            assert result.marinesTokens==6&&result.marinesTokensInReserve==3;
+            assert result.marinesLost==initialMarines-marines&&result.xpGained==playerXP;
+            assert result.marinesTokens==(stationMarket?4:6);
+            assert result.marinesTokensInReserve==result.marinesTokens-chosen.getMarinesAssigned();
             objectiveReports++;
             return null;
         }));
@@ -83,26 +84,17 @@ public class RaidCampaignTest extends RaidResolutionTest {
             assert shown==1&&lootTransfers==0;
         }
     }
-    enum Scenario { PORT, SABOTAGE, ABORT, HQ }
-    void run(boolean nex,Scenario scenario){
-        boolean hq=scenario==Scenario.HQ,sabotage=scenario==Scenario.SABOTAGE,abort=scenario==Scenario.ABORT;
-        int site=hq?0:1;
-        nexEnabled=nex;
-        marines=200;guns=200;food=50;
-        prepare(!hq);
-        temp.canRaid=true;temp.canBombard=false;
-        // A depleted garrison is still able to shoot back during extraction.
-        int defenders=hq?110:100;
-        GBUtils.full=new float[]{defenders,0,0};GBUtils.damage=0;
-        if(!nex)mem.set(Invasion.PREFIX+"loss0",594-defenders,60f);
-        var port=mock(Industry.class,(n,a)->switch(n){
-            case "getId","getCurrentName" -> "spaceport";
+    Industry facility(String id){
+        return mock(Industry.class,(n,a)->switch(n){
+            case "getId","getCurrentName" -> id;
             case "getSpec" -> mock(IndustrySpecAPI.class,(k,b)->switch(k){
-                case "hasTag" -> false;
+                case "hasTag" -> id.equals("orbitalstation")&&b[0].equals("station");
                 case "getDisruptDanger" -> MarketCMD.RaidDangerLevel.LOW;
                 default -> fail(k);
             });
             case "isBuilding","isHidden","isImproved","isDisrupted" -> false;
+            case "getSupply","getDemand" -> new com.fs.starfarer.api.campaign.econ.MutableCommodityQuantity((String)a[0]);
+            case "adjustCommodityDangerLevel" -> a[1];
             case "getAICoreId" -> null;
             case "getVisibleInstalledItems" -> List.of();
             case "isFunctional","canBeDisrupted" -> true;
@@ -110,16 +102,38 @@ public class RaidCampaignTest extends RaidResolutionTest {
             case "setDisrupted" -> {disruptions++;days=(float)a[0];yield null;}
             default -> fail(n);
         });
+    }
+    enum Scenario { PORT, SABOTAGE, ABORT, HQ, STATION }
+    void run(boolean nex,Scenario scenario){
+        boolean hq=scenario==Scenario.HQ,sabotage=scenario==Scenario.SABOTAGE,abort=scenario==Scenario.ABORT;
+        nexEnabled=nex;
+        stationMarket=scenario==Scenario.STATION;
+        initialMarines=marines=stationMarket?271:200;guns=200;food=50;
+        prepare(!hq);
+        temp.canRaid=true;temp.canBombard=false;
+        var port=facility("spaceport");
+        int site=hq?0:stationMarket?3:1;
+        if(stationMarket){
+            temp.raidMult=.36f;temp.attackerStr=306;
+            facilities=List.of(pop,port,facility("heavyindustry"),facility("militarybase"),facility("orbitalstation"),
+                facility("shipbreaking"),facility("frontier"),facility("vice"),facility("biosphere"));
+        }else if(!hq)facilities=List.of(pop,port);
+        // A depleted garrison is still able to shoot back during extraction.
+        int defenders=hq?110:100;
+        GBUtils.full=new float[]{defenders,0,0};GBUtils.damage=0;
+        int[] previousLosses=Garrison.standalone(market).troops(stationMarket?2:0,stationMarket?1:0);
+        previousLosses[0]-=defenders;
+        if(!nex)for(int k=0;k<MAX;k++)mem.set(Invasion.PREFIX+"loss"+k,previousLosses[k],60f);
         GroundRaidObjectivePlugin chosen;
         if(sabotage){
             temp.raidType=MarketCMD.RaidType.DISRUPT;
             chosen=new DisruptIndustryRaidObjectivePluginImpl(market,port);
         }else{
-            var goods=new CommodityGroundRaidObjectivePluginImpl(market,"supplies");
-            goods.setSource(hq?pop:port);
+            var goods=new CommodityGroundRaidObjectivePluginImpl(market,stationMarket?"fuel":"supplies");
+            goods.setSource(facilities.get(site));
             chosen=goods;
         }
-        chosen.setMarinesAssigned(3);
+        chosen.setMarinesAssigned(stationMarket?4:3);
         var missed=mock(GroundRaidObjectivePlugin.class,(n,a)->switch(n){
             case "getNameOverride" -> "Target at HQ";
             case "getSource" -> pop;
@@ -127,13 +141,14 @@ public class RaidCampaignTest extends RaidResolutionTest {
             case "getMarinesRequired" -> 1;
             default -> fail(n);
         });
-        temp.objectives=hq?List.of(chosen):List.of(chosen,missed);
-        if(!hq)facilities=List.of(pop,port);
+        temp.objectives=hq||stationMarket?List.of(chosen):List.of(chosen,missed);
         assert DropamarinePlugin.raidBlock(market)==null:DropamarinePlugin.raidBlock(market);
-        var p=new TacticalPanel(new Invasion(market,current,new DropamarinePlugin.Landing(null),temp));
+        var p=launch();
+        assert marines==initialMarines;
         p.pos=PanelTest.frame();
         Battle b=p.b;
-        assert b.raid.site(0)==site&&(hq||b.raid.site(1)==0)&&b.raid.sabotage==sabotage;
+        if(stationMarket)assert b.bases.size()==8&&b.bases.get(site).site.id().equals("militarybase");
+        assert b.raid.site(0)==site&&(hq||stationMarket||b.raid.site(1)==0)&&b.raid.sabotage==sabotage;
         assert b.defenders==defenders:b.defenders;
         if(hq){p.change(1,95);p.change(2,5);}
         else if(sabotage){p.change(2,10);p.change(1,20);}
@@ -161,19 +176,20 @@ public class RaidCampaignTest extends RaidResolutionTest {
         p.finish();
         assert !annex&&owner.equals("pirates")&&planetOwner.equals(owner);
         assert !data.containsKey(Invasion.PREFIX+"owner")&&!mem.contains("$nex_recentlyInvaded");
-        assert marines==200-personnel(b.loss[0])&&guns==200-Invasion.cost(b.loss[0],GUNS)&&food==50-b.eaten;
+        assert marines==initialMarines-personnel(b.loss[0])&&guns==200-Invasion.cost(b.loss[0],GUNS)&&food==50-b.eaten;
         if(hq)assert marines<200&&guns<200;
-        assert temp.marinesLost==200-marines&&reputationHits==1&&mem.getExpire("$raid_cooldown")>0;
+        assert temp.marinesLost==initialMarines-marines&&reputationHits==1&&mem.getExpire("$raid_cooldown")>0;
         assert options.equals(List.of(abort?MarketCMD.RAID_RESULT:MarketCMD.RAID_CONFIRM_CONTINUE));
         assert temp.objectives.equals(abort?List.of():List.of(chosen))&&lootTransfers==0;
         assert disruptions==(!abort&&sabotage?1:0)&&spoils.isEmpty()==(abort||sabotage);
+        if(stationMarket)assert spoils.get("fuel")>0&&stocks.get("fuel").getModifiedValue()<4;
         if(!abort&&personnel(b.loss[1])>0){
             if(nex)assert GBUtils.damage>0;
-            else assert mem.getInt(Invasion.PREFIX+"loss0")>594-defenders;
+            else assert mem.getInt(Invasion.PREFIX+"loss0")>previousLosses[0];
         }
         if(!abort)continueRaid(chosen,sabotage);
         System.out.printf("%s %s raid, %d/%d objectives, %d evacuated, %d lost, %d defenders killed.%n",
-            nex?"Nex":"Vanilla",sabotage?"sabotage":"valuables",b.raid.done(),b.raid.total(),
+            nex?"Nex":"Vanilla",scenario,b.raid.done(),b.raid.total(),
             b.withdrawal.recovered,temp.marinesLost,personnel(b.loss[1]));
     }
     public static void main(String[] args){

@@ -38,7 +38,9 @@ final class Invasion {
     static final String PREFIX="$dropamarine_";
     static final String[] ACTION={"Annex","Transfer","Liberate","Plunder","Leave"};
     static int biome(MarketAPI m){
-        String id=m.getPlanetEntity().getTypeId().toLowerCase(Locale.ROOT);
+        var planet=m.getPlanetEntity();
+        if(planet==null)return STATION;
+        String id=planet.getTypeId().toLowerCase(Locale.ROOT);
         if(m.hasCondition("extreme_heat")||id.contains("lava"))return 3;
         if(m.hasCondition("extreme_cold")||id.contains("frozen"))return 4;
         if(m.hasCondition("toxic_atmosphere"))return 5;
@@ -60,7 +62,8 @@ final class Invasion {
         targets=raidData==null?List.of():List.copyOf(raidData.objectives);
         this.dialog=dialog;market=m;old=m.getFaction();cargo=sector.getPlayerFleet().getCargo();
         ships=Dropship.assign(sector.getPlayerFleet());
-        String name=m.getPlanetEntity().getName();
+        var planet=m.getPlanetEntity();
+        String name=planet==null?m.getName():planet.getName();
         planetName=name==null||name.isBlank()?m.getName():name;
         var mem=m.getMemoryWithoutUpdate();
         String originalId=nex()?NexBridge.original(m):null;

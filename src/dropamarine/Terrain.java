@@ -27,6 +27,14 @@ final class Terrain {
 
     static boolean place(Battle b,int x,int y,int rx,int ry){
         if(!b.vacant(x,y,rx,ry,4))return false;
+        // On a station, keep the flanking routes around these footprints but
+        // use enterable service buildings in place of natural ridges.
+        if(b.world.station()){
+            if(rx<3||ry<3)return false;
+            b.features.add(new Feature(x,y,rx,ry,false));
+            b.stamp(x,y,rx,ry,-1);
+            return true;
+        }
         Feature f=new Feature(x,y,rx,ry,true);
         b.features.add(f);
         for(int j=y-ry;j<y+ry;j++)for(int i=x-rx;i<x+rx;i++){

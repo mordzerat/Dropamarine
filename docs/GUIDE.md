@@ -10,15 +10,23 @@ Extract the complete ZIP into the game's mods directory. Enable Dropamarine in t
 * **Invade [colony] (Nexerelin)** opens Nexerelin's own ground battle. If you have already started that attack and no one has deployed or taken casualties, choose **Switch invasion to Dropamarine** in military options. Only deploying releases the troops Nexerelin reserved. Backing out of planning leaves that attack intact. Finish or withdraw from an active battle in Nexerelin before starting another one.
 * Choose a force, click **Deploy** or press **Enter**, then issue orders while paused. Try **A** followed by a click on the street near an objective, then **Space** to start. A large force splits into three wings that advance by separate routes. Right-click an industry to approach and capture it. Use **A** then click the building itself to damage it.
 
+## Read fleet strength
+
+On the fleet encounter screen, check the ship count and deployment points (DP) beside each fleet name. The numbers beside **Held in reserve** show DP by class. Hover over the total to see ship counts, full class names and the DP ready to deploy. After a battle, hover over a section total to inspect just those ships.
+
+Carriers (CV) count once, regardless of hull size. Battleships (BB), battlecruisers (BC), other capitals (CAP), cruisers (CA), destroyers (DD) and frigates (FF) have separate rows. Civilian ships and stations appear separately. The fleet total uses each ship's modified deployment cost and excludes fighter wings, mothballed hulls and the disabled or destroyed section. Ground deployment limits are separate.
+
 ## Lead a raid
 
-1. Under **Consider your military options**, choose **Launch a raid**. Pick valuables or disruption, select objectives and assign marines in the usual target picker. On the final confirmation screen choose **Lead raid (Dropamarine)**. The normal launch and any story point option remain separate. A quick raid can be available even if a station blocks an invasion.
+1. Under **Consider your military options**, choose **Launch a raid**. Pick valuables or disruption, assign marines to your objectives and click **Select**. Choose **1. Launch raid (Dropamarine)** to open the landing planner. **Auto-resolve raid** and the covert story point option both skip tactical combat.
 2. Bring marines, food and an active ship. Deploy a force and click an objective in the right panel to locate it. Press **G** for a squad assault or send troops yourself. The first guards are already at the windows. The rest of the garrison can counterattack.
 3. Capture a gold site to secure its objectives. For sabotage, you can also attack the building with **A** and inflict half its maximum health in damage. Objectives sharing one facility are secured together. Objectives without a local source use HQ. An off-map industry uses the port if there is one, otherwise HQ.
 4. Press **X** or click **Extract** in the command bar to review the secured targets, survivors and time to reach the landing zone. Choose **1. Extract [Enter]** to commit or **2. Keep fighting [Esc]** to cancel. Confirming locks in your completed targets.
 5. Choose **Raid results**, then **Continue**. Bring back at least one survivor to receive the completed objectives through the game's usual raid results. You can leave early with part of the haul. Empty-handed withdrawals and total losses earn no objectives.
 
-The colony keeps its owner. Raids use the original objective assignments, reward calculations and mission callbacks. Only actual battlefield casualties and equipment losses leave your fleet, along with the food consumed. Deploying incurs the regular raid cooldown, local alarm and reputation consequences even if you withdraw. Leaving before deployment costs nothing. Tactical raids are available at eligible planetary markets in vanilla and Nexerelin. Finish an ongoing Nexerelin ground battle first.
+In vanilla and Nexerelin, you can raid eligible colonies and stations with their own markets. A station raid takes place on its industrial deck. A station guarding a planet can still allow a quick raid on the colony while blocking an invasion. Finish an ongoing Nexerelin ground battle first.
+
+The target keeps its owner. Raids use the original objective assignments, reward calculations and mission callbacks. Only actual battlefield casualties and equipment losses leave your fleet, along with the food consumed. Deploying incurs the regular raid cooldown, local alarm and reputation consequences even if you withdraw. Leaving before deployment costs nothing.
 
 ## Landing ships
 

@@ -234,7 +234,8 @@ final class Theater {
         if(!p.railed())return;
         int k=b.world.biome();
         g.panel(0,65,194,503);g.panel(1006,65,194,503);
-        g.quad(8,75,178,89,0,k%4*384,608+k/4*192,384,192,WHITE);
+        if(b.world.station())g.industry(b.bases.get(0).site,0,8,75,178,89);
+        else g.quad(8,75,178,89,0,k%4*384,608+k/4*192,384,192,WHITE);
         g.edge(8,75,178,89,EDGE);
         g.fill(9,142,176,21,0xbb000307);
         g.center(g.fit(p.session==null?b.world.name():p.session.old.getDisplayName(),170,BODY),97,144,BODY,TEXT);

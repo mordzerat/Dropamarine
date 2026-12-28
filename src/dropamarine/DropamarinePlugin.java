@@ -7,7 +7,7 @@ import com.fs.starfarer.api.impl.campaign.rulecmd.salvage.MarketCMD;
 
 public final class DropamarinePlugin extends BaseModPlugin {
     static final String OPTION="dropamarine_land";
-    static final String RAID_OPTION="dropamarine_raid";
+    static final String AUTO_RAID="dropamarine_auto_raid";
     // Keep Nexerelin types out of the standalone campaign classes.
     record Landing(String reason,Object pending,int men,int arms){
         Landing(String reason){this(reason,null,0,0);}
@@ -19,9 +19,19 @@ public final class DropamarinePlugin extends BaseModPlugin {
         Global.getSector().addTransientScript(new LandingOption());
     }
     static boolean nex(){return Global.getSettings().getModManager().isModEnabled("nexerelin");}
-    static boolean colony(MarketAPI m){
+    private static boolean foreignMarket(MarketAPI m){
         return m!=null&&m.isInEconomy()&&!m.isPlanetConditionMarketOnly()&&!m.isHidden()&&m.getSize()>=3
-            &&m.getPlanetEntity()!=null&&!m.getPlanetEntity().isGasGiant()&&!m.isPlayerOwned()&&!m.getFaction().isPlayerFaction();
+            &&!m.isPlayerOwned()&&!m.getFaction().isPlayerFaction();
+    }
+    static boolean colony(MarketAPI m){
+        return foreignMarket(m)&&m.getPlanetEntity()!=null&&!m.getPlanetEntity().isGasGiant();
+    }
+    private static boolean raidMarket(MarketAPI m){
+        if(!foreignMarket(m))return false;
+        // Independent station markets have no planet. A station attached to a
+        // planetary market continues to use that market's surface and defenses.
+        var planet=m.getPlanetEntity();
+        return planet!=null?!planet.isGasGiant():m.getPrimaryEntity()!=null;
     }
     static String block(MarketAPI m){return landing(m).reason();}
     static Landing landing(MarketAPI m){
@@ -59,8 +69,16 @@ public final class DropamarinePlugin extends BaseModPlugin {
     static String raidBlock(MarketAPI m){
         return raidBlock(m,raidData(m));
     }
+    public static boolean handlesRaid(InteractionDialogAPI dialog){
+        if(dialog==null||dialog.getInteractionTarget()==null)return false;
+        var m=dialog.getInteractionTarget().getMarket();
+        return raidData(m)!=null&&raidMarket(m);
+    }
+    public static MarketCMD raidResolver(){
+        return nex()?NexBridge.Raid.resolver():new MarketCMD();
+    }
     private static String raidBlock(MarketAPI m,MarketCMD.TempData t){
-        if(!colony(m))return "No eligible colony.";
+        if(!raidMarket(m))return "No eligible raid target.";
         if(t==null||t.objectives==null||t.objectives.isEmpty())return "Select raid objectives first.";
         for(var target:t.objectives){
             if(target==null||target.getMarinesAssigned()<Math.max(1,target.getMarinesRequired()))
@@ -74,17 +92,19 @@ public final class DropamarinePlugin extends BaseModPlugin {
         return fleetBlock(sector.getPlayerFleet(),0);
     }
     private static void offerRaid(OptionPanelAPI options,MarketAPI m){
-        var t=raidData(m);
-        if(t==null||!colony(m))return;
-        String reason=raidBlock(m,t);
-        options.addOption("Lead raid (Dropamarine)",RAID_OPTION,reason==null?
-            "Land your troops, hit the selected objectives and extract. No conquest required.":reason);
-        if(reason!=null)options.setEnabled(RAID_OPTION,false);
-        else if(!m.getFaction().isNeutralFaction()&&!m.getFaction().isHostileTo(Global.getSector().getPlayerFaction())
+        // Keep the native first slot and its hostility confirmation. Rebuilding
+        // this list would lose the story-point delegate and the Escape shortcut.
+        String reason=raidBlock(m);
+        options.setOptionText("Launch raid (Dropamarine)",MarketCMD.RAID_CONFIRM);
+        options.setTooltip(MarketCMD.RAID_CONFIRM,reason==null?
+            "Command the landing, secure your selected objectives and extract.":reason);
+        if(reason!=null)options.setEnabled(MarketCMD.RAID_CONFIRM,false);
+        options.addOption("Auto-resolve raid",AUTO_RAID,"Use the standard raid outcome without a tactical battle.");
+        if(!m.getFaction().isNeutralFaction()&&!m.getFaction().isHostileTo(Global.getSector().getPlayerFaction())
                 &&Global.getSector().getPlayerFleet().isTransponderOn())
-            options.addOptionConfirmation(RAID_OPTION,
-                "Your transponder is on. Deploying raiders on "+m.getName()+" will start open hostilities. Plan the raid?",
-                "Continue","Cancel");
+            options.addOptionConfirmation(AUTO_RAID,
+                "Your transponder is on. Raiding "+m.getName()+" will start open hostilities. Auto-resolve the raid?",
+                "Auto-resolve","Cancel");
     }
     static String confirmation(MarketAPI m,Landing plan){
         if(plan.pending()!=null)
@@ -94,18 +114,20 @@ public final class DropamarinePlugin extends BaseModPlugin {
         return null;
     }
     static final class LandingOption implements EveryFrameScript {
+        private final FleetReadout fleets=new FleetReadout();
         public boolean isDone(){return false;}
         public boolean runWhilePaused(){return true;}
         public void advance(float amount){
             var ui=Global.getSector().getCampaignUI();
             if(ui==null||!ui.isShowingDialog())return;
             var d=ui.getCurrentInteractionDialog();
+            if(d instanceof com.fs.starfarer.api.ui.UIPanelAPI panel)fleets.update(panel);
             if(d==null||d.getInteractionTarget()==null)return;
             var o=d.getOptionPanel();
             if(o==null)return;
             // Both native target pickers store their selected plugins before offering Launch raid.
             if(o.hasOption(MarketCMD.RAID_CONFIRM)){
-                if(!o.hasOption(RAID_OPTION))offerRaid(o,d.getInteractionTarget().getMarket());
+                if(!o.hasOption(AUTO_RAID)&&handlesRaid(d))offerRaid(o,d.getInteractionTarget().getMarket());
                 return;
             }
             // Both vanilla and Nexerelin offer bombardment on the military options screen.
