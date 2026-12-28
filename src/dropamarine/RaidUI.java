@@ -22,7 +22,7 @@ final class RaidUI {
         g.header(8,474,178,b.withdrawal.active?"Pickup":r.sabotage?"Sabotage":"Raid orders");
         if(b.withdrawal.active){
             g.center("Units are returning",97,500,BODY,TEXT);
-            g.center("to the blue zone.",97,520,BODY,TEXT);
+            g.center(b.shipCount==1?"to the marked pad.":"to the marked pads.",97,520,BODY,TEXT);
         }else if(r.done()==r.total()){
             g.center("All targets secured",97,498,BODY,CYAN);
             g.center("Extract to complete",97,520,BODY,TEXT);
@@ -66,7 +66,7 @@ final class RaidUI {
             g.center((p.raidPage+1)+" / "+((r.total()+PER_PAGE-1)/PER_PAGE),1103,507,BODY,MUTED);
         }else if(r.total()<=3){
             int y=128+step*r.total();
-            g.header(1014,y,178,"Landing zone");
+            g.header(1014,y,178,b.shipCount==1?"Landing pad":"Landing pads");
             boolean danger=b.command.extractionThreatened(),clear=b.active[1]==0&&personnel(b.reserve[1])==0;
             String state=clear?"Clear for pickup":danger?"Route threatened":b.active[1]==0?"Stand by":"Defenders active";
             g.center(state,1103,y+23,BODY,danger?RED:clear?CYAN:GOLD);
@@ -81,15 +81,30 @@ final class RaidUI {
         g.center("Click target to locate",1103,536,BODY,MUTED);
     }
 
+    static void pickupMap(Canvas g,TacticalPanel p){
+        Battle b=p.b;
+        float dx=200f/b.w,dy=124f/b.h;
+        int r=Withdrawal.PAD_HALF;
+        for(int slot=0;slot<b.shipCount;slot++){
+            float x=12+(PAD-r)*dx,y=582+(b.padY(b.padForShip(slot))-r)*dy;
+            g.fill(x,y,2*r*dx,2*r*dy,fade(CYAN,.35f));
+            g.edge(x,y,2*r*dx,2*r*dy,CYAN);
+        }
+    }
     static void zone(Canvas g,TacticalPanel p){
-        float x=p.sx(ZONE),left=p.sx(0),y=p.sy(0),bottom=p.sy(p.b.h);
-        if(x<0||left>1200)return;
-        g.fill(left,y,x-left,bottom-y,fade(CYAN,.12f));
-        for(float v=y;v<bottom;v+=20)g.fill(x-2,v,2,11,CYAN);
-        String label=x-left>=g.width("Landing zone",READOUT)+16?"Landing zone":"Evac";
-        float w=g.width(label,READOUT)+14;
-        g.panel((x+left-w)/2,y+6,w,21);
-        g.center(label,(x+left)/2,y+8,READOUT,CYAN);
+        Battle b=p.b;
+        float x=p.sx(PAD),r=Withdrawal.PAD_HALF*p.zoom;
+        if(x+r<0||x-r>1200)return;
+        String label=2*r>=g.width("Pickup",READOUT)+12?"Pickup":"Evac";
+        float w=g.width(label,READOUT)+10;
+        for(int slot=0;slot<b.shipCount;slot++){
+            float y=p.sy(b.padY(b.padForShip(slot)));
+            g.fill(x-r,y-r,2*r,2*r,fade(CYAN,.18f));
+            g.edge(x-r,y-r,2*r,2*r,fade(CYAN,.8f));
+            Theater.corners(g,x-r,y-r,2*r,2*r,CYAN);
+            g.panel(x-w/2,y-r-22,w,20);
+            g.center(label,x,y-r-20,READOUT,CYAN);
+        }
     }
 
 
@@ -106,7 +121,7 @@ final class RaidUI {
         g.text("Lost",622,603,BODY,TEXT);
         g.right(""+lost,799,603,HEADING,lost>0?RED:MUTED);
         g.bar(240,630,558,r.recovered/(float)Math.max(1,left+r.recovered),CYAN);
-        g.center(danger?"Enemy troops are cutting off the landing zone.":"All units are heading for the exit. Orders are locked.",
+        g.center(danger?"Enemy troops are cutting off the pickup route.":"All units are returning to the ships. Orders are locked.",
             521,647,BODY,danger?RED:TEXT);
         Overlay.tools(g,p);
         g.panel(829,575,358,141);

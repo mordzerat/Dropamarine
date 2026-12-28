@@ -156,6 +156,7 @@ final class Overlay {
         if(live&&p.planning&&p.cost(MEN)==0)
             pill(g,b.started?"Select reinforcements below":"Select a landing force below",TOP+9,TEXT);
         banner(g,p);
+        if(p.support.open)return;
         if(live&&p.survey)TerrainView.legend(g,p);
         else if(live&&!p.drag&&!p.extracting())pointer(g,p);
     }
@@ -297,7 +298,9 @@ final class Overlay {
         g.center(""+personnel(b.loss[1]),1133,32,HEADING,RED);
         minimap(g,p);
         if(p.extracting())RaidUI.evacuation(g,p);
-        else if(p.planning)planning(g,p);else command(g,p);
+        else if(p.planning)planning(g,p);
+        else if(p.support.open)p.support.menu(g,p);
+        else command(g,p);
         if(!p.ask&&p.noticeTime>0){
             // Leave four pixels between the notice and the card or command hint.
             float bottom=530;
@@ -320,7 +323,7 @@ final class Overlay {
                 g.edge(6+base.x*200f/b.w,576+base.y*124f/b.h,13,13,b.raid.secured(site)?CYAN:GOLD);
             site++;
         }
-        if(p.extracting()||p.ask)g.fill(12,582,ZONE*200f/b.w,124,0x6761e4da);
+        if(p.extracting()||p.ask)RaidUI.pickupMap(g,p);
         for(Unit u:b.units)if(u!=null&&u.hp>0){
             float d=u.type<2?1.6f:u.type+1;
             g.fill(12+u.x*200/b.w-d*.5f,582+u.y*124/b.h-d*.5f,d,d,u.team==0?u.selected?WHITE:CYAN:RED);
@@ -458,12 +461,12 @@ final class Overlay {
         g.btn(548,624,270,38,"",room,false);
         g.shortcut("Drop more troops [R]",683,625,TEXT);
         g.center(p.dropStatus(),683,643,BODY,room?TEXT:GOLD);
-        g.btn(829,624,130,38,"All [Ctrl+A]",false,false);
+        g.btn(1076,573,111,19,"All [Ctrl+A]",false,false);
         if(g.over(548,624,270,38))hint(g,room?"Pause and choose reinforcements from your fleet. Press [Enter] to land them.":p.shortage(0));
         if(g.over(334,624,115,38))hint(g,"Squads take and hold sites in sequence. Give a manual order to take control.");
         if(g.over(224,624,106,38))hint(g,"Click a target to attack, a building to demolish or open ground to attack while moving.");
         if(g.over(453,624,91,38))hint(g,"Stop the selected units and hold their positions.");
-        if(g.over(829,624,130,38))hint(g,"Select every friendly unit on the ground.");
+        if(g.over(1076,573,111,19))hint(g,"Select every friendly unit on the ground.");
         g.panel(224,666,594,22);
         if(advancing){
             int[] count=new int[Command.Phase.values().length];
@@ -479,10 +482,11 @@ final class Overlay {
             g.right("Middle-drag to pan",810,669,BODY,TEXT);
         }
         tools(g,p);
-        g.header(829,573,358,"In orbit");
+        g.header(829,573,243,"In orbit");
         stores(g,829,594,358,b.men-b.landed,b.guns-b.committed,b.food-b.eaten);
-        g.btn(963,624,224,38,b.raid==null?"Withdraw [Esc]":"Extract [X]",b.raid!=null&&b.raid.done()>0,false);
-        if(g.over(963,624,224,38))hint(g,"Review the withdrawal. After confirmation, all units head for the exit and stop fighting.");
+        p.support.button(g,p);
+        g.btn(1001,624,186,38,b.raid==null?"Withdraw [Esc]":"Extract [X]",b.raid!=null&&b.raid.done()>0,false);
+        if(g.over(1001,624,186,38))hint(g,"Review the withdrawal. Once confirmed, all units stop fighting and return to the ships.");
         g.header(829,666,358,"Control groups");
         int slot=0;
         for(int i=0;i<9;i++)if(groups[i]>0){
@@ -523,7 +527,7 @@ final class Overlay {
         int alive=b.withdrawal.left(b);
         boolean none=alive==0;
         g.text(r==null?"Withdraw from battle?":none?"End the raid?":"Call for extraction?",244,583,TITLE,TEXT);
-        g.text(none?"No survivors. You can still send reinforcements.":"All units will stop fighting and head for the exit.",245,609,BODY,TEXT);
+        g.text(none?"No survivors. You can still send reinforcements.":"All units will stop fighting and head for the ships.",245,609,BODY,TEXT);
         choice(g,640,r==null?"1. Withdraw [Enter]":none?"1. End raid [Enter]":"1. Extract [Enter]");
         choice(g,674,p.planning?"2. Keep planning [Esc]":"2. Keep fighting [Esc]");
         g.text("Surviving marines",730,585,BODY,TEXT);
@@ -535,7 +539,7 @@ final class Overlay {
             "You will forfeit the remaining objectives.":"At least one survivor must board to complete the raid.";
         g.text(progress,730,644,BODY,r!=null&&(none||r.done()<r.total())?GOLD:TEXT);
         if(!none){
-            g.text("Time to reach the landing zone",730,674,BODY,TEXT);
+            g.text("Time to reach a pickup pad",730,674,BODY,TEXT);
             g.right(time(p.pickupWindow+HZ-1),1156,672,HEADING,GOLD);
         }
         g.text("This order cannot be reversed.",467,646,BODY,GOLD);
@@ -584,11 +588,13 @@ final class Overlay {
             g.right(""+enemy,899,baseline,BODY,enemy>0?RED:MUTED);
         }
         g.text("Marines lost",295,278,BODY,TEXT);
-        g.right(""+personnel(b.loss[0]),455,278,BODY,GOLD);
-        g.text("Heavy armaments lost",480,278,BODY,TEXT);
-        g.right(""+Invasion.cost(b.loss[0],GUNS),721,278,BODY,GOLD);
-        g.text("Food used",749,278,BODY,TEXT);
-        g.right(""+b.eaten,899,278,BODY,GOLD);
+        g.right(""+personnel(b.loss[0]),443,278,BODY,GOLD);
+        g.text("Armaments lost",467,278,BODY,TEXT);
+        g.right(""+Invasion.cost(b.loss[0],GUNS),626,278,BODY,GOLD);
+        g.text("Food used",650,278,BODY,TEXT);
+        g.right(""+b.eaten,760,278,BODY,GOLD);
+        g.text("Fuel used",784,278,BODY,TEXT);
+        g.right(""+b.support.fuelUsed,899,278,BODY,GOLD);
     }
     static void report(Canvas g,TacticalPanel p){
         Battle b=p.b;

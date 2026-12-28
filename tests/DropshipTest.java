@@ -22,6 +22,9 @@ public class DropshipTest extends CampaignTest {
     static class Ship {
         String id,hull,override,mod;
         boolean mothballed,wing,station,ally;
+        boolean carrier,civilian,unready;
+        ShipAPI.HullSize size=ShipAPI.HullSize.DESTROYER;
+        List<String> wings=List.of(),builtIn=List.of();
         float berths=60,health=1,support;
         EnumSet<ShipTypeHints> hints=EnumSet.noneOf(ShipTypeHints.class);
         Ship(String id,String hull,ShipTypeHints... types){
@@ -32,7 +35,8 @@ public class DropshipTest extends CampaignTest {
             case "getHullName" -> hull;
             case "getSpriteName" -> hull+".png";
             case "getHints" -> hints;
-            case "getHullSize" -> ShipAPI.HullSize.DESTROYER;
+            case "getHullSize" -> size;
+            case "getBuiltInWings" -> builtIn;
             default -> fail(n);
         });
         final FleetMemberAPI member=mock(FleetMemberAPI.class,(n,a)->switch(n){
@@ -44,7 +48,18 @@ public class DropshipTest extends CampaignTest {
             case "getStats" -> mock(MutableShipStatsAPI.class,(k,b)->
                 mock(com.fs.starfarer.api.util.DynamicStatsAPI.class,(x,y)->support));
             case "getStatus" -> mock(FleetMemberStatusAPI.class,(k,b)->health);
-            case "getVariant" -> mock(ShipVariantAPI.class,(k,b)->b[0].equals(mod));
+            case "getVariant" -> mock(ShipVariantAPI.class,(k,b)->switch(k){
+                case "hasHullMod" -> b[0].equals(mod);
+                case "getFittedWings" -> wings;
+                default -> fail(k);
+            });
+            case "canBeDeployedForCombat" -> !unready;
+            case "isCarrier" -> carrier;
+            case "isCivilian" -> civilian;
+            case "isCapital" -> size==ShipAPI.HullSize.CAPITAL_SHIP;
+            case "isCruiser" -> size==ShipAPI.HullSize.CRUISER;
+            case "isDestroyer" -> size==ShipAPI.HullSize.DESTROYER;
+            case "isFrigate" -> size==ShipAPI.HullSize.FRIGATE;
             case "getMaxCrew" -> berths+10;
             case "getMinCrew" -> 10f;
             case "isMothballed" -> mothballed;

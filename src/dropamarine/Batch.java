@@ -18,7 +18,7 @@ final class Batch extends Canvas {
     void draw(TacticalPanel panel,float x,float y,float scale,float alpha){
         opacity=alpha;
         if(textures==null){
-            textures=new com.fs.starfarer.api.graphics.SpriteAPI[SITES+panel.b.bases.size()];
+            textures=new com.fs.starfarer.api.graphics.SpriteAPI[SITES+panel.b.bases.size()+2*panel.b.support.ships.size()];
             for(var face:InterfaceFont.FACES){
                 if(InterfaceFont.faces[face.ordinal()]!=null)continue;
                 try{
@@ -29,6 +29,11 @@ final class Batch extends Canvas {
             }
             for(int i=0;i<TEXTURES.length;i++)textures[i]=Global.getSettings().getSprite("dropamarine",TEXTURES[i]);
             for(int i=0;i<panel.ships.size();i++)textures[FLEET+i]=panel.ships.get(i).sprite();
+            for(var ship:panel.b.support.ships){
+                int slot=SupportUI.texture(panel.b,ship);
+                textures[slot]=ship.hull.sprite();
+                textures[slot+1]=ship.fighter;
+            }
             if(panel.session!=null)for(int i=0;i<panel.b.bases.size();i++){
                 String id=panel.b.bases.get(i).site.id();
                 if(id.isEmpty())continue;

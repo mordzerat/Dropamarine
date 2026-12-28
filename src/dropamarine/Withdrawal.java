@@ -4,10 +4,19 @@ import static dropamarine.Battle.*;
 
 /** One-way movement back to the landing zone, shared by raids and invasions. */
 final class Withdrawal {
+    // Landscape.pads draws a 16 by 16 apron. Boarding at its edge leaves
+    // space for the next hull and never makes troops queue at a single cell.
+    static final int PAD_HALF=8;
     boolean active;
     int recovered,stranded,remaining=-1;
 
     int left(Battle b){return b.landed-personnel(b.loss[0])-recovered;}
+    static boolean atPad(Battle b,Unit u){
+        if(Math.abs(u.x-PAD)>PAD_HALF)return false;
+        for(int slot=0;slot<b.shipCount;slot++)
+            if(Math.abs(u.y-b.padY(b.padForShip(slot)))<=PAD_HALF)return true;
+        return false;
+    }
     // Use the same clearance and door rules as movement. The closest pad by
     // latitude may require a long detour round a ridge or a compound.
     int pad(Battle b,Unit u){
@@ -26,7 +35,7 @@ final class Withdrawal {
     // Previewing pickup while paused must never cancel orders or award loot.
     int window(Battle b){
         int ticks=30*HZ;
-        for(Unit u:b.units)if(u!=null&&u.hp>0&&u.team==0&&u.x>=ZONE){
+        for(Unit u:b.units)if(u!=null&&u.hp>0&&u.team==0&&!atPad(b,u)){
             ticks=Math.max(ticks,Math.round(HZ*(20+2f*travel(b,u,pad(b,u)))));
         }
         return ticks;
@@ -46,13 +55,13 @@ final class Withdrawal {
         }
         b.command.updateArrows();
     }
-    /** Count those reaching the zone only after movement and incoming fire resolve. */
+    /** Any ship can board survivors, after movement and incoming fire resolve. */
     void evacuate(Battle b){
         remaining--;
         for(int i=0;i<b.units.length;i++){
             Unit u=b.units[i];
             if(u==null||u.hp<=0||u.team!=0)continue;
-            if(u.x<ZONE)recovered+=MEN[u.type];
+            if(atPad(b,u))recovered+=MEN[u.type];
             else if(remaining==0){
                 // Missing personnel and their gear leave cargo, but don't create
                 // a kill, a morale hit, or a wreck at the extraction deadline.

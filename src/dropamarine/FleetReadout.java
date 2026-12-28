@@ -3,7 +3,6 @@ package dropamarine;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import com.fs.starfarer.api.ui.*;
-import com.fs.starfarer.api.ui.TooltipMakerAPI.TooltipLocation;
 import com.fs.starfarer.api.util.Misc;
 import java.util.*;
 
@@ -42,11 +41,7 @@ final class FleetReadout {
     }
 
     enum Kind {
-        BB("Battleships"), BC("Battlecruisers"), CAP("Other capitals"), CV("Carriers"),
-        CA("Cruisers"), DD("Destroyers"), FF("Frigates"), CIV("Civilian ships"),
-        STN("Stations"), AUX("Other ships");
-        final String name;
-        Kind(String name){this.name=name;}
+        BB, BC, CAP, CV, CA, DD, FF, CIV, STN, AUX;
         static Kind of(FleetMemberAPI ship){
             if(ship.isStation())return STN;
             if(ship.isCarrier())return CV;
@@ -65,37 +60,21 @@ final class FleetReadout {
         }
     }
 
-    static final class Tally { int ships,dp; }
-
-    static final class Summary implements TooltipMakerAPI.TooltipCreator {
-        final EnumMap<Kind,Tally> rows=new EnumMap<>(Kind.class);
-        int ships,dp,ready;
+    static final class Summary {
+        final EnumMap<Kind,Integer> byClass=new EnumMap<>(Kind.class);
+        int ships,dp;
 
         void add(FleetMemberAPI ship){
             if(ship.isFighterWing()||ship.isMothballed())return;
             int cost=Math.round(ship.getDeploymentPointsCost());
-            var row=rows.computeIfAbsent(Kind.of(ship),k->new Tally());
-            row.ships++;row.dp+=cost;
+            byClass.merge(Kind.of(ship),cost,Integer::sum);
             ships++;dp+=cost;
-            if(ship.canBeDeployedForCombat())ready+=cost;
         }
         String total(){return ships+(ships==1?" ship   ":" ships   ")+dp+" DP";}
         String classes(boolean compact){
             var line=new StringJoiner("  ");
-            rows.forEach((kind,row)->line.add(kind+(compact?"":" ")+row.dp));
+            byClass.forEach((kind,cost)->line.add(kind+(compact?"":" ")+cost));
             return line.toString();
-        }
-        public boolean isTooltipExpandable(Object param){return false;}
-        public float getTooltipWidth(Object param){return 300;}
-        public void createTooltip(TooltipMakerAPI tip,boolean expanded,Object param){
-            tip.addTitle("Deployment points");
-            tip.beginTable(Global.getSector().getPlayerFaction(),20,"Class",170,"Ships",60,"DP",60);
-            var gold=Misc.getHighlightColor();
-            rows.forEach((kind,row)->tip.addRow(Alignment.LMID,Misc.getTextColor(),kind+"  "+kind.name,
-                ""+row.ships,gold,""+row.dp));
-            tip.addRow(Alignment.LMID,gold,"Total",""+ships,gold,""+dp);
-            tip.addTable("",0,5);
-            if(ready!=dp)tip.addPara("%s DP ready to deploy",5,gold,""+ready);
         }
     }
 
@@ -114,7 +93,7 @@ final class FleetReadout {
                 entry.getValue().forEach(section::add);
                 attach(side,heading,section,section.total(),section.dp+" DP");
             }else if(fleet.ships>0){
-                attach(side,heading,fleet,fleet.classes(false),fleet.classes(true),"Hover for breakdown");
+                attach(side,heading,fleet,fleet.classes(false),fleet.classes(true));
             }
         }
     }
@@ -128,11 +107,8 @@ final class FleetReadout {
             label.setColor(Misc.getBasePlayerColor());
             label.setHighlightColor(Misc.getHighlightColor());
             if(text.endsWith(" DP"))label.highlightLast(summary.dp+" DP");
-            else if(Character.isDigit(text.charAt(text.length()-1)))
-                label.setHighlight(summary.rows.values().stream().map(r->""+r.dp).toArray(String[]::new));
+            else label.setHighlight(summary.byClass.values().stream().map(String::valueOf).toArray(String[]::new));
             side.addComponent(label).rightOfMid(anchor,space-label.getWidth());
-            var maker=settings.createCustom(1,1,null).createUIElement(summary.getTooltipWidth(null),1,false);
-            maker.addTooltipTo(summary,label,TooltipLocation.LEFT,false);
             return true;
         }
         return false;

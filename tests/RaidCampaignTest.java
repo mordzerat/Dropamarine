@@ -110,7 +110,17 @@ public class RaidCampaignTest extends RaidResolutionTest {
         stationMarket=scenario==Scenario.STATION;
         initialMarines=marines=stationMarket?271:200;guns=200;food=50;
         prepare(!hq);
-        temp.canRaid=true;temp.canBombard=false;
+        if(abort){
+            var transport=new DropshipTest.Ship("1","Valkyrie");
+            transport.mod=com.fs.starfarer.api.impl.campaign.ids.HullMods.GROUND_SUPPORT;
+            ships.set(0,transport.member);
+        }
+        if(!abort){
+            var cruiser=new DropshipTest.Ship("Eagle","Eagle");
+            cruiser.size=com.fs.starfarer.api.combat.ShipAPI.HullSize.CRUISER;
+            ships.set(0,cruiser.member);
+        }
+        temp.canRaid=true;temp.canBombard=sabotage;
         var port=facility("spaceport");
         int site=hq?0:stationMarket?3:1;
         if(stationMarket){
@@ -155,10 +165,26 @@ public class RaidCampaignTest extends RaidResolutionTest {
         else{p.change(0,32);p.change(1,12);p.change(2,2);}
         p.deploy();
         assert b.started&&reputationHits==0;
+        if(!abort){
+            // The campaign allows quick raids through a blockade, including
+            // raids on independent station markets. Only sabotage has clearance here.
+            assert b.support.source(FleetSupport.Task.FIRE,b.tick)!=null;
+            String denied=b.support.call(b,FleetSupport.Task.FIRE,PAD,b.padY(1),0);
+            assert (denied==null)==sabotage;
+            assert fuelDebits==0&&b.support.remaining==(sabotage?2:3);
+        }
         assert b.active[1]==defenders&&b.command.squads.stream().anyMatch(s->s.team==1
             &&s.site==b.bases.get(site)&&s.post!=null&&s.members.stream().allMatch(u->u.garrison==s.post));
         p.fast=true;p.paused=false;
-        if(!abort){
+        if(abort){
+            int arrived=b.landed,last=b.seq;
+            assert b.support.call(b,FleetSupport.Task.DROP,21,b.padY(1),0)==null;
+            while(b.tick<FleetSupport.Task.DROP.delay&&b.state==RUNNING)p.advance(.1f);
+            assert b.landed==arrived+8;
+            Unit marine=Arrays.stream(b.units).filter(u->u!=null&&u.team==0&&u.id>last).findFirst().orElseThrow();
+            b.hit(marine,5000);
+            assert b.loss[0][0]==1;
+        }else{
             Base target=b.bases.get(site);
             if(hq)p.order(target.x,target.y,-1,false,true);
             p.order(target.x,target.y,-1,hq,sabotage);
@@ -177,6 +203,7 @@ public class RaidCampaignTest extends RaidResolutionTest {
         assert !annex&&owner.equals("pirates")&&planetOwner.equals(owner);
         assert !data.containsKey(Invasion.PREFIX+"owner")&&!mem.contains("$nex_recentlyInvaded");
         assert marines==initialMarines-personnel(b.loss[0])&&guns==200-Invasion.cost(b.loss[0],GUNS)&&food==50-b.eaten;
+        assert fuel==(sabotage?275:300)&&fuelDebits==(sabotage?1:0);
         if(hq)assert marines<200&&guns<200;
         assert temp.marinesLost==initialMarines-marines&&reputationHits==1&&mem.getExpire("$raid_cooldown")>0;
         assert options.equals(List.of(abort?MarketCMD.RAID_RESULT:MarketCMD.RAID_CONFIRM_CONTINUE));

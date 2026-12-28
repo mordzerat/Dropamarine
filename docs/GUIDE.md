@@ -12,27 +12,45 @@ Extract the complete ZIP into the game's mods directory. Enable Dropamarine in t
 
 ## Read fleet strength
 
-On the fleet encounter screen, check the ship count and deployment points (DP) beside each fleet name. The numbers beside **Held in reserve** show DP by class. Hover over the total to see ship counts, full class names and the DP ready to deploy. After a battle, hover over a section total to inspect just those ships.
+The encounter screen shows ship count and deployment points (DP) beside each fleet name. When space permits, **Held in reserve** also shows DP by class. After a battle, each section shows its own total. Ships listed in multiple sections count once toward the fleet total.
 
-Carriers (CV) count once, regardless of hull size. Battleships (BB), battlecruisers (BC), other capitals (CAP), cruisers (CA), destroyers (DD) and frigates (FF) have separate rows. Civilian ships and stations appear separately. The fleet total uses each ship's modified deployment cost and excludes fighter wings, mothballed hulls and the disabled or destroyed section. Ground deployment limits are separate.
+Carriers (CV) count once, regardless of hull size. The other classes are battleships (BB), battlecruisers (BC), other capitals (CAP), cruisers (CA), destroyers (DD), frigates (FF), civilian ships (CIV), stations (STN) and other ships (AUX). The fleet total uses each ship's modified deployment cost and excludes fighter wings, mothballed hulls and the disabled or destroyed section. Ground deployment limits are separate.
 
 ## Lead a raid
 
 1. Under **Consider your military options**, choose **Launch a raid**. Pick valuables or disruption, assign marines to your objectives and click **Select**. Choose **1. Launch raid (Dropamarine)** to open the landing planner. **Auto-resolve raid** and the covert story point option both skip tactical combat.
 2. Bring marines, food and an active ship. Deploy a force and click an objective in the right panel to locate it. Press **G** for a squad assault or send troops yourself. The first guards are already at the windows. The rest of the garrison can counterattack.
 3. Capture a gold site to secure its objectives. For sabotage, you can also attack the building with **A** and inflict half its maximum health in damage. Objectives sharing one facility are secured together. Objectives without a local source use HQ. An off-map industry uses the port if there is one, otherwise HQ.
-4. Press **X** or click **Extract** in the command bar to review the secured targets, survivors and time to reach the landing zone. Choose **1. Extract [Enter]** to commit or **2. Keep fighting [Esc]** to cancel. Confirming locks in your completed targets.
+4. Press **X** or click **Extract** in the command bar to review the secured targets, survivors and time to reach a pickup pad. Choose **1. Extract [Enter]** to commit or **2. Keep fighting [Esc]** to cancel. Confirming locks in your completed targets.
 5. Choose **Raid results**, then **Continue**. Bring back at least one survivor to receive the completed objectives through the game's usual raid results. You can leave early with part of the haul. Empty-handed withdrawals and total losses earn no objectives.
 
 In vanilla and Nexerelin, you can raid eligible colonies and stations with their own markets. A station raid takes place on its industrial deck. A station guarding a planet can still allow a quick raid on the colony while blocking an invasion. Finish an ongoing Nexerelin ground battle first.
 
-The target keeps its owner. Raids use the original objective assignments, reward calculations and mission callbacks. Only actual battlefield casualties and equipment losses leave your fleet, along with the food consumed. Deploying incurs the regular raid cooldown, local alarm and reputation consequences even if you withdraw. Leaving before deployment costs nothing.
+The target keeps its owner. Raids use the original objective assignments, reward calculations and mission callbacks. Your fleet pays for casualties, equipment losses, food and strike fuel. Deploying incurs the regular raid cooldown, local alarm and reputation consequences even if you withdraw. Leaving before deployment costs nothing.
 
 ## Landing ships
 
 The pads on the left show the names and hulls of up to three ships from your fleet. Ground support ships take priority over transports and liners. If none are available, freighters carry the troops. A fleet with neither uses its active ship with the most spare berths. Ties follow fleet order. Mothballed ships, allies, fighters and stations stay out of the landing force.
 
 One ship uses the center pad and two use the outer pads. Reinforcements return on the same ships. Landing does not remove a ship from your fleet or change its readiness. The deployment limits for marines, equipment and food still apply.
+
+## Fleet support
+
+After landing in a raid or invasion, press **B**. The bottom bar shows which ships can answer, what they can do and when they will be ready. Choose an order and click the map. You can aim while paused. Right-click, **Esc** or **B** cancels targeting.
+
+| Ship | Order | Effect |
+| --- | --- | --- |
+| Carrier | Air strike **[C]** | **10 fuel per run.** A fitted wing strafes the marked lane or drops three bombs. Drag from the center to aim the run, or click for a horizontal pass. |
+| Cruiser or capital warship | Orbital fire **[O]** | **25 fuel per shot.** One shell hits after three seconds. Aim inside a hostile building to damage it. Capital ships fire a heavier shell. |
+| Destroyer | Jam defenses **[J]** | Brackets mark eligible enemy vehicles and turrets. The count shows how many are inside the pulse. Their weapons shut down for five seconds. If all targets disappear before the pulse, you get the call back. |
+| Frigate | Smoke screen **[S]** | For nine seconds, exposed infantry inside the circle take 30% less damage from direct fire originating outside it. Smoke adds nothing to existing cover and offers no protection from flames or blasts. |
+| Troop transport or ground support ship | Airdrop **[D]** | Lands eight reserve marines on clear ground after three seconds. They use 8 DP, eat normal rations and need to extract with everyone else. |
+
+Your fleet shares **three calls per battle**. Wait 20 seconds between calls and 45 seconds before using the same ship again, even for a different order. These timers run in battle time. The fleet prefers a ready specialist so a cruiser can fire while your carrier stays available. Keep a friendly unit within 22 cells of the point you mark.
+
+The support menu shows your fleet's current fuel. You pay once when a strike fires, even if the target moves or you later withdraw. A canceled strike costs nothing. Fuel recovered from the raid becomes available after the battle. If orbital defenses prevent bombardment, you can still use the other orders on a quick raid. Only the two strike orders cost fuel.
+
+An airdrop has a longer reach. Mark clear ground within 26 cells of your troops or 18 cells of a secured, uncontested site. Keep enemies at least six cells away until touchdown. If the zone closes or you run short of reserves, the transport turns back and refunds the call. **Drop more troops [R]** still uses the original landing pads and has its own deployment menu. Regular waves spend no support calls.
 
 ## Battlefield overview
 
@@ -110,7 +128,7 @@ Pedestrians seek shelter when the landing starts. Cars keep to their own lane, q
 
 ## Withdrawal and extraction
 
-Once you confirm, every surviving unit heads for the blue zone along the left edge. Infantry leave their buildings, vehicles stop firing, and all queued orders and group assignments clear. You cannot cancel, redirect troops or send another wave. You can still move the camera, pause and change speed. **L** centers the camera on the unit with the longest estimated trip back.
+Once you confirm, every surviving unit heads for a ship. The map and minimap mark the occupied pads in cyan. Troops can board at any of these pads. Crossing the edge of the landing area or reaching an empty pad leaves them on the field. Infantry leave their buildings, vehicles stop firing, and all queued orders and group assignments clear. You cannot cancel, redirect troops or send another wave. You can still move the camera, pause and change speed. **L** centers the camera on the unit with the longest estimated trip back.
 
 Even on a clear field, survivors must reach the exit. The timer allows for the slowest unit’s route around obstacles. Enemy troops and turrets can still fire. Ships depart as soon as everyone boards or time runs out. Stranded marines and their equipment count as losses. The results list those left behind separately from those who boarded.
 

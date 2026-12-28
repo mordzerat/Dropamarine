@@ -37,6 +37,8 @@ public class CampaignTest {
     }
     static Object fail(String method){throw new AssertionError(method);}
     int marines=100,guns=30,food=7,supplies;
+    float fuel=300;
+    int fuelDebits;
     int availability=4;
     String owner="pirates",planetOwner="pirates";
     final Set<String> submarkets=new HashSet<>();
@@ -92,7 +94,13 @@ public class CampaignTest {
     });
     final CargoAPI cargo=mock(CargoAPI.class,(n,a)->switch(n){
         case "getMarines" -> marines;
-        case "getCommodityQuantity" -> (float)("food".equals(a[0])?food:guns);
+        case "getFuel" -> fuel;
+        case "removeFuel" -> {
+            float amount=((Number)a[0]).floatValue();
+            assert amount>0&&amount<=fuel;
+            fuel-=amount;fuelDebits++;yield null;
+        }
+        case "getCommodityQuantity" -> "fuel".equals(a[0])?fuel:(float)("food".equals(a[0])?food:guns);
         case "removeMarines" -> {marines-=(int)a[0];yield null;}
         case "addMarines" -> {marines+=(int)a[0];yield null;}
         case "addAll" -> {
@@ -411,7 +419,7 @@ public class CampaignTest {
         assert b.deploy(1,0,3)==3;
         b.hit(b.units[5],2000);b.hit(b.units[6],2000);
         b.bases.get(0).damage=200;
-        b.withdrawal.begin(b);b.step();
+        b.withdrawal.begin(b);RaidBattleTest.complete(b);
         assert b.state==Battle.RETREAT&&b.withdrawal.recovered+Battle.personnel(b.loss[0])==b.landed;
         sortie.settle(0,0);sortie.settle(0,0);
         assert !annex && marines==97 && guns==25 && food==5;

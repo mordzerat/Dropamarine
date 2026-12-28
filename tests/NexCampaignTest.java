@@ -96,7 +96,7 @@ public class NexCampaignTest extends CampaignTest {
         b.hit(b.units[1],5000);
         for(var u:b.units)if(u!=null&&u.militia){b.hit(u,5000);break;}
         assert b.militiaLost==1;
-        b.withdrawal.begin(b);b.step();
+        b.withdrawal.begin(b);RaidBattleTest.complete(b);
         assert b.state==Battle.RETREAT&&b.withdrawal.recovered+Battle.personnel(b.loss[0])==b.landed;
         landing.settle(4,0);landing.settle(4,0);
         assert GBUtils.writes==1&&Math.abs(GBUtils.damage-(.5f+4f/820))<.00001f;

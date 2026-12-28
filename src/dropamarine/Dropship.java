@@ -28,7 +28,7 @@ record Dropship(FleetMemberAPI member,SpriteAPI sprite,String name,String hull,f
         if(hints.contains(ShipTypeHints.FREIGHTER))return 4;
         return 5;
     }
-    private static SpriteAPI image(String path){
+    static SpriteAPI image(String path){
         if(path==null||path.isBlank())return null;
         try{
             SpriteAPI sprite=Global.getSettings().getSprite(path);
@@ -38,7 +38,7 @@ record Dropship(FleetMemberAPI member,SpriteAPI sprite,String name,String hull,f
         }
         return null;
     }
-    private static Dropship from(FleetMemberAPI ship){
+    static Dropship from(FleetMemberAPI ship){
         var spec=ship.getHullSpec();
         SpriteAPI sprite=image(ship.getSpriteOverride());
         var size=sprite==null?null:ship.getOverrideSpriteSize();

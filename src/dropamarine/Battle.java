@@ -34,7 +34,7 @@ public final class Battle {
         final Site site;
         // Half size of the building itself, and of the walled compound around it.
         final int x,y,w,h,max,wide,deep;
-        int hp,owner=1,flash;
+        int hp,owner=1,flash,jammedUntil;
         float capture=1,damage,tx,ty;
         boolean taken,contested;
         Base(Site s,int x,int y,int w,int h,int wide,int deep){
@@ -50,6 +50,7 @@ public final class Battle {
     }
     static class Unit {
         boolean militia;
+        int jammedUntil;
         int focusId, id,team,type,hp,order,goal,target=-1,delay,flash,group,manual=-1;
         float x,y,px,py,tx,ty;
         // Heading of the chassis or legs, and of the weapon. Each has its own turning speed.
@@ -151,6 +152,7 @@ public final class Battle {
     final int w,h;
     final Random rng;
     final List<Base> bases=new ArrayList<>();
+    final FleetSupport support=new FleetSupport();
     int casualties;
     // Low obstacles. Infantry walks round them and armor drives over them.
     final byte[] soft;
@@ -404,6 +406,14 @@ public final class Battle {
         return Math.max(0,size);
     }
     int deploy(int team,int type,int amount){
+        return deploy(team,type,amount,null);
+    }
+    // Forward drops use the same personnel, food, DP and casualty accounting.
+    // They never move the pad cursors or change a normal reinforcement wave.
+    int airdrop(int[] cells){
+        return deploy(0,0,cells.length,cells);
+    }
+    private int deploy(int team,int type,int amount,int[] cells){
         if(state!=RUNNING)return 0;
         int n=Math.max(0,Math.min(capacity(team,type),amount)),requested=n;
         for(int i=0;i<CAP&&n>0;i++)if(units[i]==null||units[i].hp<=0){
@@ -415,7 +425,10 @@ public final class Battle {
                 if(militiaProgress>=infantry){u.militia=true;militiaProgress-=infantry;}
             }
             u.delay=rng.nextInt(firePeriod(u));u.delay2=u.extra==null?0:rng.nextInt(u.extra.period);
-            if(team==0){
+            if(cells!=null){
+                int p=cells[requested-n];
+                u.x=u.px=p%w+.5f;u.y=u.py=p/w+.5f;
+            }else if(team==0){
                 // Only occupied pads unload. Enemy deployments never shift the next ship.
                 int slot=waveUnits++%shipCount,rows=shipCount==1?34:22;
                 int pos=(unloaded[slot]++*137+rows*9+9)%(18*rows);
@@ -876,10 +889,15 @@ public final class Battle {
         else if(w.kind==Weapon.MISSILE||w.kind==Weapon.PLASMA&&r.type>=2)scenery.pop(r.ex,r.ey,.75f);
         else if(w.kind==Weapon.PLASMA)scenery.pop(r.ex,r.ey,.4f);
     }
-    /** Fire goes round corners. Everything else is slowed by cover. */
+    /** Turrets and direct fire use the better of hard cover and smoke. */
+    float exposure(Unit v,float fx,float fy,Weapon w){
+        if(v.type>=2||w!=null&&w.kind==Weapon.FLAME)return 1;
+        boolean direct=w==null||w.splash==0;
+        if((direct||inside[cell(v.x,v.y)]==null)&&covered(v.x,v.y,fx,fy))return COVER;
+        return direct&&support.screened(this,v,fx,fy)?.7f:1;
+    }
     void wound(Unit v,Weapon.Round r,float damage,float share){
-        boolean safe=v.type<2&&r.w.kind!=Weapon.FLAME&&(inside[cell(v.x,v.y)]==null||r.w.splash==0)&&covered(v.x,v.y,r.x,r.y);
-        hit(v,damage*(v.type<2?r.w.soft:r.w.hard),safe?COVER:1,share);
+        hit(v,damage*(v.type<2?r.w.soft:r.w.hard),exposure(v,r.x,r.y,r.w),share);
     }
     int nearestEnemy(float x,float y,int team,float range){
         int found=-1;float best=range*range;
@@ -931,6 +949,9 @@ public final class Battle {
         // independent vehicle turrets. Previously launched rounds stay live.
         if(withdrawal.active&&u.team==0){
             move(u,true);rest(u);return;
+        }
+        if(u.jammedUntil>tick){
+            move(u,u.order!=HOLD);rest(u);return;
         }
         if(u.manual==-2)startEntry(u,true);
         if(u.via<0){
@@ -1014,11 +1035,11 @@ public final class Battle {
     }
     int bleeding=-1;
     private void fireTurret(Base b){
-        if(b.owner<0||b.hp<=0||b.site.defense<=0||b.site.damaged)return;
+        if(b.owner<0||b.hp<=0||b.site.defense<=0||b.site.damaged||b.owner==1&&b.jammedUntil>tick)return;
         int k=nearestEnemy(b.x,b.y,b.owner,17);
         if(k<0)return;
         Unit v=units[k];
-        hit(v,b.site.defense*18,v.type<2&&covered(v.x,v.y,b.x,b.y)?COVER:1,1);
+        hit(v,b.site.defense*18,exposure(v,b.x,b.y,null),1);
         b.flash=tick+4;b.tx=v.x;b.ty=v.y;
     }
     void objectives(){
@@ -1073,7 +1094,9 @@ public final class Battle {
         if(!started||state!=RUNNING)return;
         tick++;
         if(tick==1||tick%150==0)reinforce();
-        index();command.step();
+        index();
+        support.step(this);
+        command.step();
         if(tick==1||tick%15==0)objectives();
         for(Unit u:units)if(u!=null&&u.hp>0)act(u);
         if(scenery!=null)scenery.tick();

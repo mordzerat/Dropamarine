@@ -129,6 +129,9 @@ final class Command {
     private void report(String text){
         if(b.tick-reports.getOrDefault(text,-500)<240)return;
         reports.put(text,b.tick);
+        message(text);
+    }
+    void message(String text){
         if(messages.size()>=12)messages.remove();
         messages.add(text);
     }

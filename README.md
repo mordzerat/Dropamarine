@@ -1,14 +1,14 @@
 # Dropamarine
 
-**Dropamarine 0.3.12** is built for **Starsector 0.98.5a-RC10**.
+**[Download Dropamarine 0.3.15](https://github.com/mordzerat/Dropamarine/releases/download/v0.3.15/Dropamarine-0.3.15.zip)** · **Starsector 0.98.5a-RC10** · [Release notes](https://github.com/mordzerat/Dropamarine/releases/tag/v0.3.15)
 
 Command marines, heavy infantry, tanks and mechs in real time. Raid a colony for specific objectives and get your troops back to the ships, or invade and fight for control of the planet.
 
 Dropamarine works in the vanilla campaign and with [Nexerelin](https://fractalsoftworks.com/forum/index.php?topic=9175.0). You can choose between Dropamarine and Nexerelin's ground battles for each invasion.
 
-![Tanks and mechs cover advancing marines as they assault the spaceport on Frostline. The command bar shows available reinforcements and withdrawal controls.](docs/battle.png)
+![Tanks and mechs cover marines at Frostline's spaceport. The fleet support panel shows five available ships, strike costs and fuel remaining.](docs/battle.png)
 
-[Install](#install) · [First battle](#your-first-battle) · [Units](#units) · [Controls](#controls) · [Questions](#questions) · [More](#more)
+[Install](#install) · [First battle](#your-first-battle) · [Fleet support](#fleet-support) · [Units](#units) · [Controls](#controls) · [Questions](#questions)
 
 ## What it adds
 
@@ -20,19 +20,20 @@ Dropamarine works in the vanilla campaign and with [Nexerelin](https://fractalso
 | **Conquest** | Annex, transfer, liberate, plunder or leave | The same choices, using Nexerelin's rules for changing ownership |
 
 - **Battlefields built from the colony.** Its industries become the objectives, and its conditions set the terrain.
-- **Fleet strength.** Compare deployment points (DP) on the encounter screen. Hover over a fleet's total to see ship counts and DP by class.
+- **Fleet strength.** Compare ship counts and total deployment points (DP) directly on the encounter screen. The panel also shows DP by class when space permits.
 - **Infantry and armor.** Infantry clear buildings room by room. Tanks and mechs hold the streets or bring the walls down.
 - **Up to 1,000 units.** Give orders yourself or let squads advance on their own. You can pause at any time.
-- **Real stakes.** Troops, heavy armaments and food come from your cargo. Losses are permanent, and survivors return to the fleet.
+- **Extraction.** When you withdraw, troops stop fighting and head for the ships. They have to reach one of the occupied pads marked in cyan. Anyone left behind is lost.
 
 ## Install
 
 The [Starsector release announcement](https://fractalsoftworks.com/2026/11/11/starsector-0-98-5a-release/) lists **0.98.5a**. The exact game build required by this mod is **0.98.5a-RC10**. Nexerelin is optional.
 
-1. Extract the complete ZIP into Starsector's `mods` folder.
-2. Enable **Dropamarine** in the launcher and start the game.
+1. Download [Dropamarine-0.3.15.zip](https://github.com/mordzerat/Dropamarine/releases/download/v0.3.15/Dropamarine-0.3.15.zip) from the release assets. It includes the compiled mod and its source.
+2. With Starsector closed, extract the ZIP into the game's `mods` folder. Check that `mods/Dropamarine/mod_info.json` exists.
+3. Enable **Dropamarine** in the launcher and start the game.
 
-Version 0.3.12 is a development build. Try it in a campaign you can afford to lose before using it in one you care about.
+This is a development build. Try it in a disposable campaign first.
 
 ## Your first battle
 
@@ -40,15 +41,31 @@ Bring marines, food and at least one active ship. Heavy armaments let you field 
 
 **To raid a colony or station**, open **Consider your military options**, then **Launch a raid**. Assign marines to your objectives and click **Select**. Choose **1. Launch raid (Dropamarine)** on the confirmation screen. Capture a gold site, press **X** and get at least one marine back to the ships.
 
-**Invasion:** Defeat any station or fleet guarding the colony. Under **Consider your military options**, choose **Launch ground invasion**, or **Invade [colony] (Dropamarine)** with Nexerelin. Take every objective or break the garrison's morale to win.
+**To invade a planet**, defeat any station or fleet blocking the landing. Under **Consider your military options**, choose **Launch ground invasion**, or **Invade [colony] (Dropamarine)** with Nexerelin. Take every objective or break the garrison's morale to win.
 
-Once you are on the planning screen:
+### Deploy and command your troops
 
 1. Choose **Mixed**, **Armor** or **Infantry**, then press **Enter** to land. The battle starts paused with your troops selected.
 2. Press **G** to let squads advance on their own, or right-click a building to capture it.
-3. Press **Space** to start. Press **R** to send more troops.
+3. Press **Space** to start. Use **R** for another wave or **B** to call your fleet.
 
 Leaving the planning screen before you deploy costs nothing. The [field guide](docs/GUIDE.md) covers tactics, reserves, extraction and the campaign consequences.
+
+## Fleet support
+
+Press **B** after landing in a raid or invasion. Pick an order, then click the battlefield. The panel shows the responding ship, available fuel and cooldowns. Right-click or press **Esc** to cancel targeting.
+
+| Order | Ship | Cost | Effect |
+| --- | --- | --- | --- |
+| **Air strike [C]** | Carrier with a combat wing | 10 fuel | Drag to aim a strafing or bombing run. Click for a horizontal pass. |
+| **Orbital fire [O]** | Cruiser or capital warship | 25 fuel | Hit troops or a structure with one shell after three seconds. Orbital defenses can block this even when a quick raid is allowed. |
+| **Jam defenses [J]** | Destroyer | No fuel | Silence the highlighted enemy vehicles and turrets for five seconds. If every target leaves before the pulse, you get the call back. |
+| **Smoke screen [S]** | Frigate | No fuel | For nine seconds, exposed infantry inside take 30% less direct fire from outside the screen. Flames and blasts still get through. |
+| **Airdrop [D]** | Troop transport or ground support ship | 8 reserve marines, 8 DP and normal rations | Mark clear ground near your troops or a secured site. Keep it clear of enemies for three seconds. |
+
+Your fleet shares **three calls per battle**. Wait 20 seconds between calls and 45 seconds before using the same ship again. A ready specialist gets priority, so a cruiser can fire while your carrier stays available. Strikes spend fuel once when they fire. Canceled strikes cost nothing.
+
+**Drop more troops [R]** still uses the regular landing pads and spends no support calls. See the [field guide](docs/GUIDE.md#fleet-support) for targeting ranges and drop zone rules.
 
 ## Units
 
@@ -80,6 +97,7 @@ Each side can have 400 to 600 deployment points on the ground, depending on rela
 | Queue orders | Hold Shift while issuing an order |
 | Hold position | H |
 | Call reinforcements | Drop more troops or R, then Enter to deploy |
+| Call fleet support | B after landing, choose an order, then click the map. Right-click or Esc cancels targeting |
 | Pause or change speed | Space to pause, F to toggle 1× and 3× |
 | Move the camera | Arrow keys, middle-drag, mouse wheel to zoom, click or drag the minimap, Home for the whole map |
 | Send troops far away | Right-click the minimap |
@@ -98,7 +116,7 @@ No. Choose **Auto-resolve raid** for the usual campaign outcome. The covert stor
 Hidden markets, gas giants and your own colonies are excluded. Without Nexerelin, you must be hostile to the owner. With it, Nexerelin's rules decide who can be invaded.
 
 **What happens if I retreat?**
-Your troops must reach the landing zone under fire. Anyone left behind is lost. A raid still pays for the objectives you secured if at least one marine gets out.
+Confirming withdrawal locks troop orders. You can follow the last returning unit with **L**. A raid still pays for the objectives you secured if at least one marine boards a ship before the deadline.
 
 ## More
 

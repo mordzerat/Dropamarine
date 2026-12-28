@@ -74,15 +74,60 @@ public class WithdrawalTest {
         assert exitedBuilding:"Infantry did not leave the building";
         assert guard.rounds>0&&guard.hp==HP[0]:"Shots "+guard.rounds+", hp "+guard.hp+", type "+guard.type;
         for(Unit u:List.of(inside,outside,tank,mech)){
-            assert u.x<ZONE&&u.rounds==0:NAME[u.type]+" did not reach the exit without firing";
+            assert Withdrawal.atPad(b,u)&&u.rounds==0:NAME[u.type]+" did not reach the ship without firing";
         }
         assert b.state==(raid?WON:RETREAT)&&b.active[0]==0&&b.used[0]==0;
         assert w.recovered==7&&w.stranded==0&&w.remaining==0;
     }
+    static void boarding(int ships){
+        var b=new Battle(new World("Pickup",4,61,0,7,List.of(new Site("population","HQ",0,false))),
+            600,600,60,new int[MAX],ships);
+        b.deploy(0,0,4);
+        var edge=b.units[0];
+        MotionTest.place(edge,ZONE-1,7,0);
+        for(int j=0;j<PADS;j++)MotionTest.place(b.units[j+1],PAD,b.padY(j),0);
+        int preview=b.withdrawal.window(b);
+        if(ships==1)assert preview>30*HZ:"Include the journey along the west edge";
+        b.withdrawal.begin(b);b.step();
+        assert b.withdrawal.remaining==preview-1;
+        assert b.withdrawal.recovered==ships&&b.withdrawal.left(b)==4-ships;
+        assert b.units[0]==edge:"The edge of the map is not a ship";
+        for(int j=0;j<PADS;j++){
+            boolean occupied=ships==3||(ships==1?j==1:j!=1);
+            assert (b.units[j+1]==null)==occupied:"Empty pad boarded a unit";
+        }
+        RaidBattleTest.complete(b);
+        assert b.withdrawal.recovered==4&&Withdrawal.atPad(b,edge);
+    }
+    static void packedPad(){
+        var b=new Battle(new World("Convoy",4,61,0,7,List.of(new Site("population","HQ",0,false))),
+            1200,600,120,new int[MAX],1);
+        int tanks=b.deploy(0,2,15);
+        int troops=b.deploy(0,0,b.capacity(0,0));
+        assert tanks==15&&troops>=250;
+        // Approach the occupied center pad in a dense column along the taxiway.
+        for(int i=0;i<tanks;i++)MotionTest.place(b.units[i],4+3*(i%5),4+4*(i/5),0);
+        for(int i=0;i<troops;i++)MotionTest.place(b.units[tanks+i],3.5f+i%18,16.5f+i/18,0);
+        b.withdrawal.begin(b);
+        RaidBattleTest.complete(b);
+        assert b.withdrawal.recovered==b.landed&&b.withdrawal.stranded==0:b.withdrawal.stranded;
+    }
+    static void locate(){
+        Battle b=RaidBattleTest.field(false,0);
+        var p=new TacticalPanel(b,null);
+        p.pos=frame();p.manifest[0]=2;p.deploy();
+        MotionTest.place(b.units[0],ZONE+1,b.padY(1),0);
+        Unit rear=b.units[1];
+        MotionTest.place(rear,PAD,b.padY(0),0);
+        p.extract();
+        key(p,Keyboard.KEY_L);
+        assert p.gx==rear.x&&p.gy==rear.y:"Locate troops on an empty pad";
+    }
     static void losses(){
         Battle b=MotionTest.field();
         b.deploy(0,0,2);b.deploy(0,2,1);b.deploy(1,0,1);
-        MotionTest.place(b.units[2],50.5f,60.5f,0);
+        // A vehicle stranded on the taxiway still costs its crew and equipment.
+        MotionTest.place(b.units[2],PAD,(b.padY(0)+b.padY(1))/2,0);
         b.withdrawal.begin(b);
         b.hit(b.units[1],5000);
         b.withdrawal.remaining=1;
@@ -116,6 +161,8 @@ public class WithdrawalTest {
     }
     public static void main(String[] args){
         sortie(false);sortie(true);losses();defenses();dismissed();
+        for(int ships=1;ships<=PADS;ships++)boarding(ships);
+        packedPad();locate();
         System.out.println("Invasion and raid withdrawal, locked orders, ceasefire, boarding and losses passed.");
     }
 }

@@ -108,6 +108,7 @@ final class Invasion {
         battle=new Battle(new World(m.getName(),m.getSize(),m.getId().hashCode(),biome(m),m.getStabilityValue(),sites),
             cargo.getMarines()+plan.men(),(int)cargo.getCommodityQuantity(Commodities.HAND_WEAPONS)+plan.arms(),
             (int)cargo.getCommodityQuantity(Commodities.FOOD),troops,ships.size(),militia,roster.militiaStrength());
+        battle.support.load(sector.getPlayerFleet(),m);
         if(raidData!=null){
             battle.raid=new Raid(battle.bases.size(),raidData.raidType==MarketCMD.RaidType.DISRUPT);
             for(var target:targets){
@@ -195,7 +196,7 @@ final class Invasion {
         if(!b.started)return;
         if(b.state!=WON||action<0||action>=ACTION.length||market.getFaction()!=old||
                 action==1&&(recipient<0||recipient>=recipients.size())||action==2&&!canLiberate())action=4;
-        // Campaign is paused throughout. Only destroyed equipment and personnel leave cargo.
+        // Support fuel was spent at firing time, before any recovered loot.
         cargo.removeMarines(cost(b.loss[0],MEN));
         cargo.removeCommodity(Commodities.HAND_WEAPONS,cost(b.loss[0],GUNS));
         cargo.removeCommodity(Commodities.FOOD,b.eaten);
@@ -244,7 +245,7 @@ final class Invasion {
         if(nex()&&(market.getFaction()==old||market.getFaction()==to))
             NexBridge.settleGarrison(market,b,to!=null&&market.getFaction()==to);
         sector.getCampaignUI().addMessage(market.getName()+" | "+ACTION[action]+" | Lost "+cost(b.loss[0],MEN)
-            +" marines and "+cost(b.loss[0],GUNS)+" heavy armaments. Food used: "+b.eaten);
+            +" marines and "+cost(b.loss[0],GUNS)+" heavy armaments. Used "+b.eaten+" food and "+b.support.fuelUsed+" fuel.");
     }
     void transfer(FactionAPI to){
         // A damaged station can have a separate base fleet while it repairs.

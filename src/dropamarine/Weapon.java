@@ -28,6 +28,12 @@ final class Weapon {
         new Weapon(13,"Plasma cannon",PLASMA,150,1,1,13,50,3,5,1.1f,"plasma_cannon_fire",.5f),
         new Weapon(14,"Harpoon missiles",MISSILE,190,1.3f,.5f,14,190,4,6,1.2f,"harpoon_fire",.5f),
     };
+    // Single impacts, outside the ground weapon issue pool. Even three capital
+    // hits cannot do half the integrity of an intact 1,200 HP industry.
+    static final Weapon STRAFE=new Weapon(7,"Strafing run",BULLET,66,1.3f,.85f,0,1,1,1,2.1f,null,0);
+    static final Weapon BOMB=new Weapon(14,"Bombing run",MISSILE,90,1.6f,.8f,0,1,1,1,3.1f,null,0);
+    static final Weapon ORBITAL=new Weapon(6,"Orbital fire",SHELL,145,1,.65f,0,1,1,1,4,null,0);
+    static final Weapon HEAVY_ORBITAL=new Weapon(6,"Capital fire",SHELL,185,1,.65f,0,1,1,1,4,null,0);
     /** Main weapons handed out to each type of unit in turn, and what it carries besides. */
     static final int[][] ISSUE={{0,1,0,0,2},{3,4,5,3},{6,7,6},{9,10},{12,13}};
     static final int[] EXTRA={-1,-1,8,11,14};

@@ -15,6 +15,7 @@ import static dropamarine.Canvas.*;
 final class TacticalPanel implements CustomUIPanelPlugin {
     static final int TOP=65,BOTTOM=568;
     final Battle b;
+    final SupportUI support=new SupportUI();
     final Theater theater;
     int roofMode;
     boolean interiors(){return roofMode==0?zoom>=40:roofMode==1;}
@@ -122,6 +123,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
     int pickupWindow,raidPage;
     void leave(){
         if(extracting())return;
+        support.close();
         if(!b.started){exit(4);return;}
         drag=grab=mapDrag=false;
         ask=true;
@@ -131,7 +133,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         Unit rear=null;
         float longest=-1;
         for(Unit u:b.units)if(u!=null&&u.team==0&&u.hp>0){
-            float time=u.x<ZONE?0:b.withdrawal.travel(b,u,u.goal);
+            float time=b.withdrawal.travel(b,u,u.goal);
             if(time>longest){rear=u;longest=time;}
         }
         if(rear!=null){
@@ -142,13 +144,14 @@ final class TacticalPanel implements CustomUIPanelPlugin {
     boolean extracting(){return b.withdrawal.active;}
     void extract(){
         if(extracting()||!b.started||b.state!=RUNNING)return;
+        support.close();
         ask=paused=planning=attack=drag=grab=mapDrag=survey=false;
         Arrays.fill(manifest,0);
         markerTime=noticeTime=0;
         b.withdrawal.begin(b);
         overview();
         sound("ui_right_click_command_given");
-        banner(b.raid==null?"Withdrawing":"Extracting","All units are returning to the landing zone.",CYAN);
+        banner(b.raid==null?"Withdrawing":"Extracting","All units are returning to the ships.",CYAN);
     }
     void escape(){
         if(b.state!=RUNNING){
@@ -156,6 +159,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
             if(b.raid==null&&b.state==WON&&session!=null)action=-1;else exit(4);
         }
         else if(ask)ask=false;
+        else if(support.open)support.close();
         else if(attack)attack=false;
         else if(planning&&b.started&&b.active[0]>0)backToFight();
         else leave();
@@ -350,7 +354,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         elapsed+=Math.min(.15f,dt)*(fast?3:1);
         while(elapsed>=1f/HZ&&b.state==RUNNING){
             b.step();elapsed-=1f/HZ;
-            if(!extracting()&&b.active[0]==0&&b.state==RUNNING){planning=true;attack=drag=false;refuse("No survivors on the ground. Send reinforcements or end the battle.");break;}
+            if(!extracting()&&b.active[0]==0&&b.state==RUNNING){support.close();planning=true;attack=drag=false;refuse("No survivors on the ground. Send reinforcements or end the battle.");break;}
         }
         if(b.state==RUNNING)watch();
         hear(dt);
@@ -390,6 +394,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         if(flame>0)Global.getSoundPlayer().playUILoop("dropamarine_flame",1,.6f*Math.min(1,flame*1.5f));
     }
     void ended(){
+        support.close();
         sound(b.state==LOST?"cr_playership_critical":"ui_raid_finished");
         drag=grab=attack=false;Arrays.fill(keys,false);endAge=0;
     }
@@ -553,6 +558,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
     }
     void reinforce(){
         if(!b.started||b.state!=RUNNING||extracting())return;
+        support.close();
         planning=true;
         drag=attack=false;
         noticeTime=0;
@@ -604,6 +610,11 @@ final class TacticalPanel implements CustomUIPanelPlugin {
     static final Tool[] TOOLS=Tool.values();
     void key(int k,boolean ctrl){
         if(extracting())return;
+        if(!ctrl&&k==Keyboard.KEY_B){support.toggle(this);return;}
+        if(support.open&&k!=Keyboard.KEY_R&&k!=Keyboard.KEY_SPACE&&k!=Keyboard.KEY_F){
+            if(!ctrl)support.key(this,k);
+            return;
+        }
         if(k>=Keyboard.KEY_1&&k<=Keyboard.KEY_9){
             int number=k-Keyboard.KEY_1+1,bit=1<<(number-1);
             if(!ctrl){group(bit,number);return;}
@@ -629,6 +640,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
             else if(!right&&press(242,674,207,30))ask=false;
             return;
         }
+        if(support.open&&right){support.close();return;}
         if(onMap()){
             int count=b.bases.size();
             if(railed()){
@@ -649,9 +661,12 @@ final class TacticalPanel implements CustomUIPanelPlugin {
                 return;
             }
         }
+        if(support.open&&!in(12,582,200,124)){
+            support.click(this);return;
+        }
         if(!planning&&!right){
             for(Tool t:TOOLS)if(press(t.x,690,t.w,26)){press(t.key,false,false);return;}
-            if(!extracting()&&press(963,624,224,38)){leave();return;}
+            if(!extracting()&&press(1001,624,186,38)){leave();return;}
         }
         if(in(12,582,200,124)){
             if(right&&!planning&&!extracting())order((mx-12)*b.w/200f,(my-582)*b.h/124f,-1,shift,attack);
@@ -683,7 +698,8 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         if(press(334,624,115,38)){advanceOrder();return;}
         if(press(453,624,91,38)){hold();return;}
         if(press(548,624,270,38)){reinforce();return;}
-        if(press(829,624,130,38)){key(Keyboard.KEY_A,true);return;}
+        if(press(829,624,168,38)){support.toggle(this);return;}
+        if(press(1076,573,111,19)){key(Keyboard.KEY_A,true);return;}
         int slot=0;
         for(int i=0;i<9;i++)if(members(i)>0&&press(829+40*slot++,687,38,28)){key(Keyboard.KEY_1+i,ctrl);return;}
         if(!onMap())return;
@@ -780,6 +796,9 @@ final class TacticalPanel implements CustomUIPanelPlugin {
             my=(int)Math.floor((pos.getY()+pos.getHeight()-e.getY())/scale);
             if(grab&&(mx!=ox||my!=oy)){glide=0;cx-=(mx-ox)/zoom;cy-=(my-oy)/zoom;camera();}
             if(e.isMouseMoveEvent()){if(mapDrag)panMap();continue;}
+            if(e.isLMBUpEvent()&&support.aiming){
+                support.release(this);e.consume();continue;
+            }
             if(e.isMouseUpEvent()&&grab){grab=false;e.consume();continue;}
             if(e.isLMBUpEvent()&&(drag||mapDrag)){
                 if(drag)select(e.isShiftDown(),e.isDoubleClick());
@@ -1027,6 +1046,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
             float lw=g.width(label,READOUT)+8;
             g.fill(x-lw/2,y-h-18,lw,18,INK);g.text(label,x-lw/2+3,y-h-18,READOUT,c);
         }
+        support.smoke(g,this);
         // Group all unit draws. Even a thousand infantry share one texture bind.
         for(int pass=z<13?1:0;pass<4;pass++)
         for(Unit u:b.units){
@@ -1066,6 +1086,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         Theater.atmosphere(g,this);
         Theater.flight(g,this);
         Theater.parked(g,this);
+        support.paint(g,this);
         Overlay.occupants(g,this);
         Theater.margins(g,this);
         Overlay.map(g,this);
