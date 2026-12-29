@@ -9,6 +9,7 @@ final class Withdrawal {
     static final int PAD_HALF=8;
     boolean active;
     int recovered,stranded,remaining=-1;
+    ExtractionPlan plan;
 
     int left(Battle b){return b.landed-personnel(b.loss[0])-recovered;}
     static boolean atPad(Battle b,Unit u){
@@ -40,18 +41,34 @@ final class Withdrawal {
         }
         return ticks;
     }
+    int preview(Battle b){
+        if(active)return remaining;
+        plan=new ExtractionPlan(b);
+        return plan.selected.window;
+    }
+    void cancel(){if(!active)plan=null;}
+    private void send(Battle b,Unit u){
+        Battle.Field field=plan==null?null:plan.selected.orders.get(u);
+        u.assign(field==null?pad(b,u):field.goal,MOVE,-1,false);
+        u.field=field;
+    }
     void begin(Battle b){
         if(active||!b.started||b.state!=RUNNING)return;
+        if(plan!=null&&plan.smoke&&plan.selected.screen>=0){
+            int q=plan.selected.screen;
+            String reason=b.support.call(b,FleetSupport.Task.SMOKE,q%b.w+.5f,q/b.w+.5f,0);
+            if(reason!=null)b.command.message(reason);
+        }
         active=true;
         if(b.raid!=null)b.raid.locked=true;
         b.bleeding=-1;
-        remaining=window(b);
+        remaining=plan==null?window(b):plan.selected.window;
         for(Unit u:b.units)if(u!=null&&u.hp>0&&u.team==0){
             b.command.manual(u);
             u.selected=false;u.group=0;
             u.burst=u.burst2=0;u.mark=-1;u.markBase=null;
             u.shielded=u.routed=false;u.stall=0;
-            u.assign(pad(b,u),MOVE,-1,false);
+            send(b,u);
         }
         b.command.updateArrows();
     }
@@ -69,7 +86,15 @@ final class Withdrawal {
                 b.loss[0][u.type]++;
             }else{
                 // An ordinary move can stop short when a crowd blocks the goal.
-                if(u.order!=MOVE)u.assign(pad(b,u),MOVE,-1,false);
+                if(u.order!=MOVE)send(b,u);
+                else if(plan!=null&&plan.selected==plan.safer){
+                    // Destruction opens new terrain and clears all cached
+                    // fields. Stay on the committed route while still on it.
+                    Battle.Field field=plan.selected.orders.get(u);
+                    if(field!=null&&u.field!=field&&field.d[b.cell(u.x,u.y)]>=0){
+                        u.field=field;u.guided=false;
+                    }
+                }
                 continue;
             }
             b.active[0]--;b.used[0]-=DP[u.type];

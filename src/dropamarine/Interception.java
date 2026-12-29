@@ -56,6 +56,7 @@ final class Interception {
             if(!b.sight(x+.5f,y+.5f,near%b.w+.5f,near/b.w+.5f))value+=6;
             if((y-cy)*(a.y-b.h/2)>0)value+=4;
             if(!mobile.armor)value+=b.coverScore(x+.5f,y+.5f,a.x,a.y);
+            value+=b.history.patrolScore(b,q);
             if(value>score){best=q;score=value;}
         }
         if(best<0)return;

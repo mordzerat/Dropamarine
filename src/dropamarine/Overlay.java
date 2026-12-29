@@ -9,11 +9,11 @@ import static dropamarine.Canvas.*;
 final class Overlay {
     static final int TOP=TacticalPanel.TOP,BOTTOM=TacticalPanel.BOTTOM,TABS=TacticalPanel.TABS;
     static final String[] ROLE={
-        "Cheap and quick. Takes cover behind sandbags and walls. One in five carries rockets for armor.",
-        "Flamethrowers clear infantry out of cover. Blasters burn through armor.",
+        "Uses cover. One marine in five carries two anti-armor rockets alongside a machine gun.",
+        "Escorts within 3 cells of a tank or mech can divert a drone pulse every 12s.",
         "Long range, thick hull. Demolishes buildings, flattens fences, cars and sandbags.",
-        "Rapid fire and missile salvos. Holds a street against anything on foot.",
-        "Laser or plasma, with Harpoons for armor. Outranges everything. Slow and expensive."};
+        "Rapid fire against infantry. Four single-shot missiles for armored targets.",
+        "Laser or plasma, with two anti-armor missiles. Slow and heavily protected."};
 
     // Battlefield
     static int color(Base site){return site.owner<0?MUTED:site.owner==0?CYAN:RED;}
@@ -203,11 +203,12 @@ final class Overlay {
         Battle b=p.b;
         if(!p.onMap()||p.railed()&&(p.mx<194||p.mx>=1006)||!p.railed()&&p.mx>=TABS)return;
         int x=p.mx,y=p.my;
-        if(p.attack){
+        if(p.attack||p.breaching){
             Theater.effect(g,3,x,y,17,RED);
             for(int i=-1;i<=1;i+=2){g.fill(x+(i<0?-20:9),y-1,11,2,RED);g.fill(x-1,y+(i<0?-20:9),2,11,RED);}
         }
         int cell=b.cell(p.wx(x),p.wy(y)),i=p.site(),enemy=p.zoom>=13?p.pick(1):-1;
+        int friendly=enemy<0&&p.zoom>=22&&!p.attack&&!p.breaching&&!p.planning?p.pick(0):-1;
         FloorPlan plan=b.building(cell);
         if(plan!=null){
             Base a=b.blocks[cell]>0?b.bases.get(b.blocks[cell]-1):null;
@@ -218,17 +219,24 @@ final class Overlay {
             if(a!=null&&Theater.contested(a))status+="   "+control(a);
             else if(a!=null&&a.site.defense()>0&&!a.site.damaged())status+="   Turrets "+a.site.defense();
             String hint=p.planning?"Infantry enter through doors. Armor stays outside."
+                :p.breaching?a!=null&&a.owner!=0?"Demolish and occupy. Troops inside risk injury.":"Target an enemy facility."
                 :p.selected()==0?plan.occupants[0]>0&&!plan.open?"Click to select the garrison":"Select infantry to enter"
                 :p.attack&& (a==null||a.owner!=0)?"Click to demolish. Troops inside risk injury."
                 :p.armorSelected()?plan.occupants[1]>0&&a!=null&&a.owner!=0?
                     "Garrison blocks capture. Send infantry or [A] + click to demolish.":"Right-click to hold the perimeter"
                 :a!=null&&a.owner==0?"Right-click to clear and hold":"Right-click to enter   [A] + click to demolish";
             card(g,x,y,color,a==null?"Civilian building":a.site.name(),status,hint);
-        }else if(enemy>=0){
-            Unit u=b.units[enemy];
+        }else if(enemy>=0||friendly>=0&&(p.paused||b.units[friendly].selected)){
+            Unit u=b.units[enemy>=0?enemy:friendly];
+            int tint=u.team==0?CYAN:RED;
             float r=Math.max(7,p.zoom*RADIUS[u.type]*1.2f);
-            Theater.corners(g,p.sx(u.x)-r,p.sy(u.y)-r,2*r,2*r,RED);
-            card(g,x,y,RED,u.militia?"Militia":NAME[u.type],"HP "+u.hp+" / "+HP[u.type]+"   Armor "+ARM[u.type],p.selected()>0?"Right-click to focus fire":null);
+            Theater.corners(g,p.sx(u.x)-r,p.sy(u.y)-r,2*r,2*r,tint);
+            String status="Armor "+ARM[u.type]+"    "+loadout(u);
+            if(u.drone!=null&&u.drone.jammedUntil>b.tick)
+                status+="  (jammed "+FleetSupport.seconds(u.drone.jammedUntil-b.tick)+"s)";
+            String hint=enemy>=0&&p.selected()>0?"Right-click to focus fire":null;
+            if(u.team==0&&u.type>=1&&!b.withdrawal.active)hint=decoyHint(b,u);
+            card(g,x,y,tint,(u.militia?"Militia":NAME[u.type])+"   "+u.hp+" / "+HP[u.type]+" HP",status,hint);
         }else if(i>=0){
             Base a=b.bases.get(i);
             boolean ours=a.owner==0;
@@ -238,6 +246,32 @@ final class Overlay {
                 :ours?"Secured":p.selected()==0?"Garrison control":p.attack?"Click to demolish":"Right-click to capture, [A] + click to demolish";
             card(g,x,y,Overlay.color(a),a.site.name(),status,hint);
         }
+    }
+    static String decoyHint(Battle b,Unit u){
+        if(u.decoyReady>b.tick)return "Drone decoy recharging   "+FleetSupport.seconds(u.decoyReady-b.tick)+"s";
+        if(u.type==1)return "Keep within 3 cells of armor to divert drone fire";
+        return ArmorDrone.escort(b,u)!=null?"Drone decoy ready   /   Heavy infantry nearby":
+            "For drone protection, station heavy infantry within 3 cells";
+    }
+    static String loadout(Unit u){
+        String guns=u.arm.name;
+        if(u.extra!=null){
+            guns+="  /  "+u.extra.name;
+            if(u.extra.capacity>0)guns+="  "+u.ordnance+" / "+u.extra.capacity;
+        }
+        if(u.drone!=null)guns+="  /  AT drone  "+u.drone.charges+" / "+ArmorDrone.CHARGES;
+        return guns;
+    }
+    static String unitHint(Battle b,int type,int chosen,int alive){
+        if(alive==0)return "None on the ground";
+        int left=0,capacity=0,drones=0,charges=0;
+        for(Unit u:b.units)if(u!=null&&u.hp>0&&u.team==0&&u.type==type){
+            if(u.extra!=null){left+=u.ordnance;capacity+=u.extra.capacity;}
+            if(u.drone!=null){drones++;charges+=u.drone.charges;}
+        }
+        String ammo=capacity==0?"":(type==0?"Rockets":"Missiles")+" left  "+left+" / "+capacity+".  ";
+        if(drones>0)ammo+="Drone charges  "+charges+" / "+(drones*ArmorDrone.CHARGES)+".  ";
+        return ammo+chosen+" of "+alive+" selected. Click to select all units of this type.";
     }
     static void card(Canvas g,int x,int y,int color,String title,String line,String hint){
         float w=Math.max(g.width(title,CONTROL),Math.max(g.width(line,BODY),hint==null?0:g.width(hint,BODY)))+20;
@@ -301,6 +335,11 @@ final class Overlay {
         else if(p.planning)planning(g,p);
         else if(p.support.open)p.support.menu(g,p);
         else command(g,p);
+        if(!p.ask&&(g.over(425,6,222,53)||p.railed()&&g.over(8,174,178,20))){
+            String text=b.command.commander.description;
+            if(b.history.active())text+="  "+g.fit(b.history.warning(),260,BODY)+".";
+            hint(g,text);
+        }
         if(!p.ask&&p.noticeTime>0){
             // Leave four pixels between the notice and the card or command hint.
             float bottom=530;
@@ -452,7 +491,7 @@ final class Overlay {
             boolean none=alive[k]==0;
             unitCell(g,k,x,573,118,47,false,chosen[k]>0,none);
             g.right(chosen[k]+" / "+alive[k],x+112,596,CONTROL,none?MUTED:chosen[k]>0?CYAN:TEXT);
-            if(g.over(x,573,118,47))hint(g,none?"None on the ground":chosen[k]+" of "+alive[k]+" selected. Click to select all units of this type.");
+            if(g.over(x,573,118,47))hint(g,unitHint(b,k,chosen[k],alive[k]));
         }
         g.btn(224,624,106,38,"Attack [A]",p.attack,false);
         g.btn(334,624,115,38,"Advance [G]",advancing,false);
@@ -468,7 +507,12 @@ final class Overlay {
         if(g.over(453,624,91,38))hint(g,"Stop the selected units and hold their positions.");
         if(g.over(1076,573,111,19))hint(g,"Select every friendly unit on the ground.");
         g.panel(224,666,594,22);
-        if(advancing){
+        if(ArmorAssault.selected(b)){
+            g.btn(224,666,125,22,"Breach [V]",p.breaching,false);
+            g.text(p.breaching?"Click a facility to demolish and occupy. Right-click to cancel.":
+                "Tanks and mechs demolish the target and move onto the ruins.",357,669,BODY,p.breaching?GOLD:TEXT);
+            if(g.over(224,666,125,22))hint(g,"Only selected armor will fire. Demolition can injure troops inside and disrupt industry.");
+        }else if(advancing){
             int[] count=new int[Command.Phase.values().length];
             for(Command.Squad squad:b.command.squads)if(squad.team==0&&squad.phase!=null){
                 for(Unit member:squad.members)if(member.selected&&member.hp>0){count[squad.phase.ordinal()]++;break;}
@@ -516,35 +560,6 @@ final class Overlay {
         }
         g.keys(text,247,y+6,CONTROL,hover?WHITE:TEXT);
     }
-    static void ask(Canvas g,TacticalPanel p){
-        Battle b=p.b;
-        g.fill(0,TOP,1200,BOTTOM-TOP,0x48000004);
-        g.fill(218,569,980,150,INK);g.scan(218,569,980,150);
-        g.panel(224,575,965,138);
-        g.fill(245,634,920,1,EDGE);
-        g.fill(707,585,1,117,EDGE);
-        Raid r=b.raid;
-        int alive=b.withdrawal.left(b);
-        boolean none=alive==0;
-        g.text(r==null?"Withdraw from battle?":none?"End the raid?":"Call for extraction?",244,583,TITLE,TEXT);
-        g.text(none?"No survivors. You can still send reinforcements.":"All units will stop fighting and head for the ships.",245,609,BODY,TEXT);
-        choice(g,640,r==null?"1. Withdraw [Enter]":none?"1. End raid [Enter]":"1. Extract [Enter]");
-        choice(g,674,p.planning?"2. Keep planning [Esc]":"2. Keep fighting [Esc]");
-        g.text("Surviving marines",730,585,BODY,TEXT);
-        g.right(""+alive,1156,585,HEADING,none?RED:CYAN);
-        g.text(r==null?"Marines lost":"Objectives secured",730,609,BODY,TEXT);
-        g.right(r==null?""+personnel(b.loss[0]):r.done()+" / "+r.total(),1156,609,HEADING,r==null||r.done()==0?GOLD:CYAN);
-        String progress=r==null?"The colony will remain under its current owner.":
-            none||r.done()==0?"You will return empty-handed.":r.done()<r.total()?
-            "You will forfeit the remaining objectives.":"At least one survivor must board to complete the raid.";
-        g.text(progress,730,644,BODY,r!=null&&(none||r.done()<r.total())?GOLD:TEXT);
-        if(!none){
-            g.text("Time to reach a pickup pad",730,674,BODY,TEXT);
-            g.right(time(p.pickupWindow+HZ-1),1156,672,HEADING,GOLD);
-        }
-        g.text("This order cannot be reversed.",467,646,BODY,GOLD);
-        if(!none)g.text(b.command.extractionThreatened()?"Enemy troops are closing in.":"Anyone left behind will be lost.",467,680,BODY,b.command.extractionThreatened()?RED:TEXT);
-    }
     static String outcome(Canvas g,TacticalPanel p,int k){
         Invasion s=p.session;
         return switch(k){
@@ -588,13 +603,15 @@ final class Overlay {
             g.right(""+enemy,899,baseline,BODY,enemy>0?RED:MUTED);
         }
         g.text("Marines lost",295,278,BODY,TEXT);
-        g.right(""+personnel(b.loss[0]),443,278,BODY,GOLD);
-        g.text("Armaments lost",467,278,BODY,TEXT);
-        g.right(""+Invasion.cost(b.loss[0],GUNS),626,278,BODY,GOLD);
-        g.text("Food used",650,278,BODY,TEXT);
-        g.right(""+b.eaten,760,278,BODY,GOLD);
-        g.text("Fuel used",784,278,BODY,TEXT);
-        g.right(""+b.support.fuelUsed,899,278,BODY,GOLD);
+        g.right(""+personnel(b.loss[0]),432,278,BODY,GOLD);
+        g.text("Arms lost",450,278,BODY,TEXT);
+        g.right(""+Invasion.cost(b.loss[0],GUNS),567,278,BODY,GOLD);
+        g.text("Food",587,278,BODY,TEXT);
+        g.right(""+b.eaten,666,278,BODY,GOLD);
+        g.text("Fuel",685,278,BODY,TEXT);
+        g.right(""+b.support.fuelUsed,762,278,BODY,GOLD);
+        g.text("Supplies",782,278,BODY,TEXT);
+        g.right(""+b.support.suppliesUsed,899,278,BODY,GOLD);
     }
     static void report(Canvas g,TacticalPanel p){
         Battle b=p.b;

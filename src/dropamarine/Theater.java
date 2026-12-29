@@ -240,7 +240,11 @@ final class Theater {
         g.fill(9,142,176,21,0xbb000307);
         g.center(g.fit(p.session==null?b.world.name():p.session.old.getDisplayName(),170,BODY),97,144,BODY,TEXT);
         int total=b.defenders-personnel(b.loss[1]),militia=b.militia-b.militiaLost;
-        g.header(8,174,178,"Garrison");
+        if(total>0&&b.history.active()){
+            g.fill(9,76,176,21,0xdd000307);
+            g.center(g.fit(b.history.warning(),170,BODY),97,78,BODY,GOLD);
+        }
+        g.header(8,174,178,b.command.commander.title+" garrison");
         if(total==0){
             g.center("No defenders left",97,203,BODY,CYAN);
             g.center("Reserves depleted",97,226,BODY,MUTED);

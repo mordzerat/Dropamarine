@@ -91,7 +91,9 @@ final class Flank {
     }
 
     private static float exposure(Battle b,boolean armor,Unit u,float x,float y){
-        float range=u.extra==null?u.arm.range:Math.max(u.arm.range,u.extra.range);
+        float range=u.arm.range;
+        if(u.extra!=null&&(u.extra.kind!=Weapon.MISSILE||armor&&u.ordnance>0))
+            range=Math.max(range,u.extra.range);
         float d=dist(x,y,u.x,u.y);
         if(d>sq(range+3)||!b.sight(u.x,u.y,x,y))return 0;
         float cost=u.type>=2?12:armor&&u.type==0?2:6;

@@ -38,7 +38,7 @@ public class CampaignTest {
     static Object fail(String method){throw new AssertionError(method);}
     int marines=100,guns=30,food=7,supplies;
     float fuel=300;
-    int fuelDebits;
+    int fuelDebits,supplyDebits;
     int availability=4;
     String owner="pirates",planetOwner="pirates";
     final Set<String> submarkets=new HashSet<>();
@@ -94,6 +94,12 @@ public class CampaignTest {
     });
     final CargoAPI cargo=mock(CargoAPI.class,(n,a)->switch(n){
         case "getMarines" -> marines;
+        case "getSupplies" -> (float)supplies;
+        case "removeSupplies" -> {
+            float amount=((Number)a[0]).floatValue();
+            assert amount>0&&amount<=supplies&&amount==(int)amount;
+            supplies-=(int)amount;supplyDebits++;yield null;
+        }
         case "getFuel" -> fuel;
         case "removeFuel" -> {
             float amount=((Number)a[0]).floatValue();
@@ -428,8 +434,10 @@ public class CampaignTest {
         assert days==50 && unrest.getPenalty()==2;
         String losses=Invasion.PREFIX+"loss0";
         assert data.get(losses).equals(2);
+        assert mem.get(DefenseMemory.KEY) instanceof String&&mem.getExpire(DefenseMemory.KEY)==60;
         expires.put(losses,30f);
         Invasion victory=new Invasion(market,null);
+        assert victory.battle.history.priority(victory.battle,victory.battle.bases.get(0));
         assert victory.battle.reserve[1][0]==victory.maximum[0]-1;
         victory.battle.deploy(0,0,5);
         victory.battle.state=Battle.WON;
@@ -438,6 +446,7 @@ public class CampaignTest {
         assert annex && days==180 && food==4 && marines==97;
         assert owner.equals("player")&&owner.equals(planetOwner)&&submarkets.size()==2;
         assert expires.get(losses)==30f;
+        assert !mem.contains(DefenseMemory.KEY);
         annex=false;
         // Backing out before anything lands is free and keeps the colony menu open.
         TacticalPanel early=new TacticalPanel(new Invasion(market,null));early.pos=PanelTest.frame();

@@ -49,13 +49,16 @@ public final class Battle {
         }
     }
     static class Unit {
-        boolean militia;
-        int jammedUntil;
+        boolean militia,reversing;
+        int jammedUntil,evade=-1,evadeUntil,droneReady,decoyReady;
+        ArmorDrone drone;
         int focusId, id,team,type,hp,order,goal,target=-1,delay,flash,group,manual=-1;
         float x,y,px,py,tx,ty;
         // Heading of the chassis or legs, and of the weapon. Each has its own turning speed.
         float hull,angle,phull,pangle,spin,swing;
         float course,speed,pace,ride,pride;
+        // Accumulated hull yaw for independently moving left and right tracks.
+        float turn,pturn;
         // Smoothed push from neighbours and the current point to steer for.
         float sx,sy,wx,wy,avoid;
         boolean guided,routed,formationChecked;
@@ -68,8 +71,10 @@ public final class Battle {
         float flankOffset,trailOffset,march=1;
         int idle=99,rounds,stall;
         // Main and secondary weapon, the rest of a burst, and what it is aimed at.
-        Weapon arm,extra;
+        Weapon arm,extra,lastWeapon;
+        boolean beamRight;
         int burst,beat,burst2,beat2,delay2,fired=-999,mark=-1,markId;
+        int mark2=-1,markId2,fired2=-999,ordnance,launched=-999,nextMissile;
         Base markBase;
         // Damage below one full point adds up here.
         float chip;
@@ -90,7 +95,7 @@ public final class Battle {
             begin(dest,mode,focus);
         }
         void begin(int dest,int mode,int focus){
-            breach=null;
+            breach=null;reversing=false;
             leader=null;march=1;avoid=0;formationChecked=false;
             garrison=null;goal=dest;order=mode;manual=focus;target=-1;field=null;guided=false;via=hide=-1;
         }
@@ -103,6 +108,8 @@ public final class Battle {
     final World world;
     Raid raid;
     final Withdrawal withdrawal=new Withdrawal();
+    final ArmorAssault armorAssault=new ArmorAssault();
+    final DefenseMemory history=new DefenseMemory();
     final Command command;
     final List<FloorPlan> plans=new ArrayList<>();
     final FloorPlan[] inside;
@@ -169,6 +176,8 @@ public final class Battle {
     final float militiaStrength;
     int militiaLost;
     private int militiaProgress;
+    // Count across waves and airdrops so splitting the landing never yields extra drones.
+    private final int[][] droneIssue=new int[2][2];
     final int shipCount;
     private final int[] unloaded=new int[PADS];
     int waveUnits;
@@ -418,13 +427,16 @@ public final class Battle {
         int n=Math.max(0,Math.min(capacity(team,type),amount)),requested=n;
         for(int i=0;i<CAP&&n>0;i++)if(units[i]==null||units[i].hp<=0){
             Unit u=units[i]=new Unit();
-            u.team=team;u.type=type;u.hp=HP[type];u.id=++seq;u.arm=Weapon.main(type,u.id);u.extra=Weapon.extra(type);
+            u.team=team;u.type=type;u.hp=HP[type];u.id=++seq;u.arm=Weapon.main(type,u.id);u.extra=Weapon.extra(type,u.id);
+            if(u.extra!=null)u.ordnance=u.extra.capacity;
             // Distribute local militia across waves, including single replacements.
             if(team==1&&type==0&&militia>0){
                 militiaProgress+=militia;
                 if(militiaProgress>=infantry){u.militia=true;militiaProgress-=infantry;}
             }
-            u.delay=rng.nextInt(firePeriod(u));u.delay2=u.extra==null?0:rng.nextInt(u.extra.period);
+            if(type<2&&!u.militia&&++droneIssue[team][type]%ArmorDrone.issue(type)==0)u.drone=new ArmorDrone();
+            u.delay=rng.nextInt(firePeriod(u));
+            u.delay2=u.extra==null?0:type==0?u.id*17%HZ:rng.nextInt(u.extra.period);
             if(cells!=null){
                 int p=cells[requested-n];
                 u.x=u.px=p%w+.5f;u.y=u.py=p/w+.5f;
@@ -468,7 +480,7 @@ public final class Battle {
         indexUnits();
         for(int i=0;i<flying.size();i++){
             Weapon.Round r=flying.get(i);
-            if(r.w.kind==Weapon.MISSILE&&r.target>=0){
+            if(r.w.kind==Weapon.MISSILE&&r.w.id!=2&&r.target>=0){
                 Unit v=units[r.target];
                 if(v!=null&&v.id==r.targetId&&v.hp>0){r.ex=v.x;r.ey=v.y;}
             }
@@ -549,6 +561,10 @@ public final class Battle {
         }
         if(far>0&&run>=Math.min(reach,big?6:3)&&(big||clear(u.x,u.y,u.x+dx/far*run,u.y+dy/far*run,false))){u.wx=u.x+dx/far*run;u.wy=u.y+dy/far*run;return;}
         p=cell(u.x,u.y);
+        // Break equal-cost detours consistently. A few pixels of motion
+        // across the centerline mustn't flip the route around a barricade.
+        if(p%w==goal%w)dx=0;
+        if(p/w==goal/w)dy=0;
         int n=0;
         for(;n<trail.length&&d[p]>0;n++){
             int x=p%w,y=p/w,best=p;
@@ -664,7 +680,7 @@ public final class Battle {
             u.stall=u.pace<.15f*SPEED[u.type]?u.stall+1:0;
             // The ground under this unit was only just cleared. Take a fresh look at the route.
             if(left<0&&u.stall<40){u.field=null;u.stall+=2;walking=false;}
-            else if(left==0&&(u.garrison==null||dist(u.x,u.y,x+.5f,y+.5f)<.055f||u.stall>20)
+            else if(left==0&&atStop(u,x,y,blocked)
                     ||u.garrison==null&&u.via<0&&left<=tolerance
                         &&(parked||u.stall>(big?90:40))&&(u.queue==null||u.queue.isEmpty())){
                 u.stall=0;
@@ -677,7 +693,7 @@ public final class Battle {
         u.course=u.hull;
         boolean align=false;
         if(walking){
-            if(u.garrison!=null&&u.via<0&&p==u.goal){u.wx=x+.5f;u.wy=y+.5f;}
+            if(u.hide<0&&p==u.field.goal){u.wx=x+.5f;u.wy=y+.5f;}
             else if(u.hide<0&&(!u.guided||(tick+u.id)%4==0||dist(u.x,u.y,u.wx,u.wy)<.36f))guide(u,p,big);
             // When a hull noses into a wall beside a gap, square up on the
             // next drivable cell. Pressure from the queue mustn't pin it here.
@@ -701,11 +717,13 @@ public final class Battle {
             float pressure=align?0:big?.2f:.55f;
             float course=u.course=(float)Math.atan2((dy+dx*bend)/d+u.sy*pressure,
                 (dx-dy*bend)/d+u.sx*pressure);
+            if(u.reversing)course=u.course=wrap(course+(float)Math.PI);
             u.spin=steer(u.spin,wrap(course-u.hull),TURN[u.type]);
             u.hull=wrap(u.hull+u.spin);
             // Armor pivots until it roughly faces the way it wants to go.
             float face=Math.max(0,(float)Math.cos(wrap(course-u.hull)));
-            want=SPEED[u.type]*Math.max(big?0:.35f,face*face)*(u.hide>=0?1:u.march);
+            boolean sidestep=!big&&(inside[p]!=null||threshold[p]||u.stall>8);
+            want=SPEED[u.type]*Math.max(sidestep?.35f:0,face*face)*(u.hide>=0?1:u.march);
             if(big&&!align)want=Math.min(want,traffic.limit);
             float ahead=-(u.sx*(float)Math.cos(u.hull)+u.sy*(float)Math.sin(u.hull));
             if(ahead>0)want*=1-.65f*ahead;
@@ -715,11 +733,15 @@ public final class Battle {
                 float rest=(float)Math.sqrt(dist(u.x,u.y,goal%w+.5f,goal/w+.5f));
                 want=Math.min(want,.5f+(float)Math.sqrt(2*ACCEL[u.type]*rest));
             }
+            if(u.reversing)want=-Math.max(0,want)*.6f;
         }else if(big){
             u.spin=steer(u.spin,0,TURN[u.type]);u.hull=wrap(u.hull+u.spin);
         }
-        float rate=ACCEL[u.type]/HZ;
-        u.speed=want>u.speed?Math.min(want,u.speed+rate):Math.max(want,u.speed-2*rate);
+        // Brake before changing gear. Reverse has the same acceleration
+        // and stopping distance as forward travel at the same speed.
+        if(want*u.speed<0)want=0;
+        float rate=ACCEL[u.type]/HZ*(Math.abs(want)<Math.abs(u.speed)?2:1);
+        u.speed=want>u.speed?Math.min(want,u.speed+rate):Math.max(want,u.speed-rate);
         // On foot at close quarters sidestep through the doorway while the torso turns.
         float heading=!big&&walking&&(inside[p]!=null||threshold[p]||u.stall>8)?u.course:u.hull;
         float cos=(float)Math.cos(heading),sin=(float)Math.sin(heading);
@@ -729,6 +751,13 @@ public final class Battle {
         float along=(u.sx*cos+u.sy*sin)*shove,across=(u.sy*cos-u.sx*sin)*shove;
         along*=big?.5f:.9f;across*=big?u.type==2?.08f:.3f:.9f;
         along+=u.speed;
+        // Making room for neighbors consumes part of a stride. It cannot
+        // launch the front rank down the street faster than its top speed.
+        float speed2=along*along+across*across;
+        if(speed2>sq(SPEED[u.type])){
+            float scale=SPEED[u.type]/(float)Math.sqrt(speed2);
+            along*=scale;across*=scale;
+        }
         float vx=(along*cos-across*sin)/HZ,vy=(along*sin+across*cos)/HZ;
         float ox=u.x,oy=u.y,nx=ox+vx,ny=oy+vy;
         if(big){
@@ -741,20 +770,37 @@ public final class Battle {
             if(nx>.1f&&nx<w-.1f&&fits(nx,u.y,RADIUS[u.type]))u.x=nx;else u.speed*=.8f;
             if(ny>.1f&&ny<h-.1f&&fits(u.x,ny,RADIUS[u.type]))u.y=ny;else u.speed*=.8f;
         }
-        stride(u,(float)Math.sqrt(dist(ox,oy,u.x,u.y)));
+        stride(u,(float)Math.sqrt(dist(ox,oy,u.x,u.y)),(u.x-ox)*cos+(u.y-oy)*sin);
+    }
+    /** For a free move, start braking one stopping distance from the mark.
+     * Pass through queued waypoints without stopping or crowding a parked hull. */
+    private boolean atStop(Unit u,int x,int y,boolean blocked){
+        float gap=dist(u.x,u.y,x+.5f,y+.5f);
+        if(u.garrison!=null)return gap<.055f||u.stall>20;
+        if(u.order!=MOVE||blocked||withdrawal.active||u.queue!=null&&!u.queue.isEmpty())return true;
+        return u.stall>12||gap<=sq(.10f+sq(u.speed)/(4*ACCEL[u.type]));
     }
     /** Legs and treads advance with the ground actually covered, so feet do not skate. */
-    void stride(Unit u,float moved){
+    private void stride(Unit u,float moved,float forward){
         u.pace+=(moved*HZ-u.pace)*.3f;
-        if(u.ride>64){u.ride-=64;u.pride-=64;}
-        float step=moved/STRIDE[u.type];
-        if(u.type>2)step+=Math.abs(u.spin)*.22f;
-        if(u.type>2&&step<.006f){
-            // Put the raised foot down before standing still.
-            float planted=(float)Math.ceil(u.ride*2-.001f)*.5f;
-            step=Math.min(.035f,Math.max(0,planted-u.ride));
+        if(u.type==2){
+            u.pturn=u.turn;u.turn+=wrap(u.hull-u.phull);
+            if(Math.abs(u.turn)>64){
+                float reset=Math.copySign((float)(20*Math.PI),u.turn);
+                u.turn-=reset;u.pturn-=reset;
+            }
+        }
+        // A tank thrown sideways by a collision doesn't roll its treads.
+        float step=(u.type==2?forward:moved)/STRIDE[u.type];
+        if(u.type>2)step=Math.copySign(step+Math.abs(u.spin)*.22f,forward);
+        if(u.type!=2&&Math.abs(step)<.006f){
+            // Finish on a planted foot even when stopping in reverse.
+            float planted=Math.round(u.ride*2)*.5f;
+            step=Math.max(-.035f,Math.min(.035f,planted-u.ride));
         }
         u.ride+=step;
+        if(u.ride<0){u.ride+=64;u.pride+=64;}
+        if(u.ride>=64){u.ride-=64;u.pride-=64;}
     }
     /** Flank point for wing -1 or 1 between two places, or -1 when they are too close to bother. */
     int flank(float x,float y,float ex,float ey,int wing){
@@ -800,24 +846,70 @@ public final class Battle {
     }
     void shoot(Unit u,float x,float y,int target,Base base){
         lock(u,x,y,target,base);
-        shots++;u.delay=firePeriod(u);u.burst=u.arm.burst;u.beat=0;
-        volley(u);
+        if(u.arm.kind==Weapon.BEAM)u.beamRight=!u.beamRight;
+        shots++;u.delay=firePeriod(u);u.burst=u.arm.burst-1;u.beat=u.arm.gap;
+        emit(u,u.arm,u.burst);
     }
-    /** Carry on with a burst. */
+    void shootExtra(Unit u,int target){
+        u.mark2=target;u.markId2=units[target].id;
+        u.delay2=u.extra.period;u.burst2=u.extra.burst-1;u.beat2=u.extra.gap;
+        emit(u,u.extra,u.burst2);
+    }
+    /** Reserve finite ordnance for armor outside the arming distance. A
+     * launcher can engage armor beyond gun range or beside a softer target,
+     * but it shares the gunner's facing and respects a manual focus order. */
+    private int missileTarget(Unit u,Unit gun){
+        if(u.extra==null||u.ordnance==0||u.delay2>0||u.type<2&&u.order==MOVE)return -1;
+        float range=u.extra.range,best=range*range;
+        if(u.manual>=0){
+            if(u.manual>=CAP)return -1;
+            Unit focus=units[u.manual];
+            if(focus==null||focus.id!=u.focusId||focus.hp<=0||focus.type<2||focus.nextMissile>tick)return -1;
+            float d=dist(u.x,u.y,focus.x,focus.y);
+            return d>9&&d<=best&&sight(u.x,u.y,focus.x,focus.y)?u.manual:-1;
+        }
+        if(gun!=null&&gun.type>=2){
+            float d=dist(u.x,u.y,gun.x,gun.y);
+            if(d>9&&d<=best&&gun.nextMissile<=tick)return u.target;
+        }
+        int target=-1;
+        for(int j=Math.max(0,(int)(u.y-range));j<=Math.min(h-1,(int)(u.y+range));j++)
+            for(int i=Math.max(0,(int)(u.x-range));i<=Math.min(w-1,(int)(u.x+range));i++)
+                for(int k=head[slot(i,j)];k>=0;k=next[k]){
+                    Unit v=units[k];
+                    if(v.team==u.team||v.type<2||v.hp<=0||v.nextMissile>tick)continue;
+                    float d=dist(u.x,u.y,v.x,v.y);
+                    if(d<=9||d>best||gun!=null&&!inArc(u,v)||!sight(u.x,u.y,v.x,v.y))continue;
+                    target=k;best=d;
+                }
+        if(target<0)u.delay2=8;
+        return target;
+    }
+    private boolean inArc(Unit u,Unit v){
+        float bearing=(float)Math.atan2(v.y-u.y,v.x-u.x);
+        return Math.abs(wrap(bearing-u.angle))<(u.type==0?.25f:.4f);
+    }
+    /** One update per tick. Starting another weapon must not advance the
+     * other mount's burst or overwrite its target. */
     void volley(Unit u){
         if(u.burst>0&&--u.beat<=0){u.beat=u.arm.gap;u.burst--;emit(u,u.arm,u.burst);}
         if(u.burst2>0&&--u.beat2<=0){u.beat2=u.extra.gap;u.burst2--;emit(u,u.extra,u.burst2);}
     }
-    // Where rounds leave each type of unit, in unit radii ahead and to the side.
-    private static final float[] AHEAD={1.37f,1.37f,1.87f,.84f,.97f};
     void emit(Unit u,Weapon w,int left){
-        Unit v=u.mark<0?null:units[u.mark];
-        if(v!=null&&v.id==u.markId&&v.hp>0){
-            if(!sight(u.x,u.y,v.x,v.y))return;
-            u.tx=v.x;u.ty=v.y;
-        }
         boolean main=w==u.arm;
+        int target=main?u.mark:u.mark2,id=main?u.markId:u.markId2;
+        Unit v=target<0?null:units[target];
+        if(target>=0&&(v==null||v.id!=id||v.hp<=0||!sight(u.x,u.y,v.x,v.y))){
+            if(main)u.burst=0;else u.burst2=0;
+            return;
+        }
+        if(w.capacity>0){
+            if(u.ordnance==0)return;
+            u.ordnance--;u.launched=tick;
+        }
         if(main){u.rounds++;u.fired=tick;u.flash=3;}
+        else u.fired2=tick;
+        if(main||u.fired!=tick)u.lastWeapon=w;
         Weapon.Round r;
         if(w.flies())flying.add(r=new Weapon.Round());
         else{
@@ -825,18 +917,26 @@ public final class Battle {
             if(r==null)r=tracers[(tracer-1)%tracers.length]=new Weapon.Round();
         }
         float size=RADIUS[u.type],cos=(float)Math.cos(u.angle),sin=(float)Math.sin(u.angle);
-        float ahead=main||u.type==2?AHEAD[u.type]:.1f,side=u.type<2?.2f:u.type==2?main?0:.3f:(left&1)==0?-.54f:.54f;
-        r.w=w;r.team=u.team;r.type=u.type;r.born=tick;r.base=u.markBase;
-        r.x=u.x+size*(ahead*cos-side*sin);r.y=u.y+size*((ahead*sin+side*cos)*.887f-(u.type==2?.155f:u.type>2?.1f:0));
-        r.target=u.mark;r.targetId=u.markId;
+        float ahead=Weapon.ahead(u.type,main),side=Weapon.side(u,main);
+        r.emitter=w.kind==Weapon.BEAM?u:null;
+        r.w=w;r.team=u.team;r.type=u.type;r.born=tick;r.base=main?u.markBase:null;
+        r.x=u.x+size*(ahead*cos-side*sin);r.y=u.y+size*((ahead*sin+side*cos)*.887f-Weapon.lift(u.type,main));
+        r.target=target;r.targetId=id;
         // A fixed pattern, so that looks never touch the battle's random numbers.
         int seed=(u.id*31+u.rounds*17+left*7)%64;
-        float far=(float)Math.sqrt(dist(r.x,r.y,u.tx,u.ty)),stray=w.kind==Weapon.BULLET?(seed/32f-1)*.035f*far:0;
-        r.ex=u.tx-sin*stray;r.ey=u.ty+cos*stray;
-        r.lean=((left&1)==0?-1:1)*(.10f+.012f*(seed%16));
+        float x=v==null?u.tx:v.x,y=v==null?u.ty:v.y;
+        float far=(float)Math.sqrt(dist(r.x,r.y,x,y)),stray=w.kind==Weapon.BULLET?(seed/32f-1)*.035f*far:0;
+        r.ex=x-sin*stray;r.ey=y+cos*stray;
+        r.lean=(w.kind==Weapon.MISSILE?Math.signum(side):(left&1)==0?-1:1)*(.10f+.012f*(seed%16));
         r.eta=r.left=Math.max(2,Math.round(far/w.speed()));
+        if(w.capacity>0&&v!=null){
+            // Give the incoming shot a chance to land before everyone else
+            // spends a missile on the same hull. Shoulder rockets are unguided.
+            v.nextMissile=tick+Math.max(HZ/2,r.eta);
+            if(w.id==2){r.ex+=(v.x-v.px)*r.eta;r.ey+=(v.y-v.py)*r.eta;}
+        }
         // One round of each salvo leaves a crater. A thousand guns would bury the map otherwise.
-        r.blast=u.type>=2&&w.id!=8&&(w.kind==Weapon.MISSILE?left%3==0:left==0);
+        r.blast=u.type>=2&&w.id!=8&&left==0;
         noise(w.id,u.x,u.y);
         if(!w.flies())strike(r);
     }
@@ -869,7 +969,7 @@ public final class Battle {
             // they struck. Interior partitions stop the additional reach.
             FloorPlan room=inside[cell(r.ex,r.ey)];
             float radius=w.splash;
-            if(room!=null){
+            if(room!=null&&!w.orbital()){
                 if(w.kind==Weapon.FLAME)radius+=1.4f;
                 if(w.kind==Weapon.SHELL||w.kind==Weapon.MISSILE)radius+=.85f;
             }
@@ -880,11 +980,22 @@ public final class Battle {
                     if(u==v||u.team==r.team||u.hp<=0)continue;
                     float d=dist(u.x,u.y,r.ex,r.ey);
                     if(d>=radius*radius)continue;
+                    if(w.orbital()){
+                        // The shell itself is the attack. Give the center full
+                        // damage, with fragments fading out toward the rim.
+                        // Test cover from the blast, not an imaginary gun on the street.
+                        float falloff=1-Weapon.ORBITAL_FALLOFF*d/(radius*radius);
+                        float protection=!sight(r.ex,r.ey,u.x,u.y)?.25f:
+                            u.type<2&&covered(u.x,u.y,r.ex,r.ey)?COVER:1;
+                        hit(u,damage*falloff*(u.type<2?w.soft:w.hard),protection,share);
+                        continue;
+                    }
                     float reach=room!=null&&inside[cell(u.x,u.y)]==room&&sight(r.ex,r.ey,u.x,u.y)?radius:w.splash;
                     if(d<reach*reach)wound(u,r,damage*.6f*(1-(float)Math.sqrt(d)/(1.4f*reach)),share);
                 }
         }
         if(scenery==null)return;
+        scenery.fireEffects.contact(this,r,v);
         if(r.blast||r.type<2&&r.target<0&&r.base==null&&inside[cell(r.ex,r.ey)]!=null)scenery.impact(r.ex,r.ey);
         else if(w.kind==Weapon.MISSILE||w.kind==Weapon.PLASMA&&r.type>=2)scenery.pop(r.ex,r.ey,.75f);
         else if(w.kind==Weapon.PLASMA)scenery.pop(r.ex,r.ey,.4f);
@@ -945,6 +1056,7 @@ public final class Battle {
     void act(Unit u){
         u.px=u.x;u.py=u.y;u.phull=u.hull;u.pangle=u.angle;u.pride=u.ride;
         if(u.flash>0)u.flash--;if(u.delay>0)u.delay--;if(u.delay2>0)u.delay2--;
+        if(u.drone!=null)u.drone.step(this,u);
         // Withdrawal has priority over garrison routines, bursts, cover and
         // independent vehicle turrets. Previously launched rounds stay live.
         if(withdrawal.active&&u.team==0){
@@ -953,6 +1065,7 @@ public final class Battle {
         if(u.jammedUntil>tick){
             move(u,u.order!=HOLD);rest(u);return;
         }
+        if(u.team==1&&OrbitalResponse.evade(this,u))return;
         if(u.manual==-2)startEntry(u,true);
         if(u.via<0){
             if(u.breach!=null)u.breach.advance(this);
@@ -995,7 +1108,13 @@ public final class Battle {
             if(u.target>=0)v=units[u.target];
         }
         if(b!=null&&(dist(u.x,u.y,b.x,b.y)>sq(range+Math.min(b.w,b.h))||!sight(u.x,u.y,b.x,b.y,true)))b=null;
-        if(b==null&&v==null){u.shielded=false;u.hide=-1;move(u,u.order!=HOLD);rest(u);return;}
+        if(b==null&&v==null){
+            u.shielded=false;u.hide=-1;move(u,u.order!=HOLD);
+            int missile=missileTarget(u,null);
+            if(missile<0)rest(u);
+            else if(aim(u,units[missile].x,units[missile].y))shootExtra(u,missile);
+            return;
+        }
         if(u.type<2&&v!=null&&(tick+u.id)%16==0)seek(u,v);
         if(u.hide>=0){move(u,true);rest(u);return;}
         // Infantry stops to shoot. Armor keeps rolling: all the way on a plain move or while hunting a
@@ -1023,15 +1142,16 @@ public final class Battle {
             }
         }
         boolean bears=aim(u,tx,ty);
-        // Missiles need no aiming. The gun beside the cannon is for infantry that comes close.
+        // The coax shares the turret. Missile rails have a limited off-axis arc.
         if(b==null&&u.extra!=null&&u.delay2==0&&u.burst2==0){
-            float d=dist(u.x,u.y,v.x,v.y);
-            if(u.type==2?bears&&v.type<2&&d<sq(u.extra.range):d>9){
-                lock(u,tx,ty,u.target,null);
-                u.delay2=u.extra.period;u.burst2=u.extra.burst;u.beat2=0;volley(u);
+            if(u.type==2){
+                if(bears&&v.type<2&&dist(u.x,u.y,v.x,v.y)<sq(u.extra.range))shootExtra(u,u.target);
+            }else{
+                int missile=missileTarget(u,v);
+                if(missile>=0&&inArc(u,units[missile]))shootExtra(u,missile);
             }
         }
-        if(bears&&u.delay==0)shoot(u,tx,ty,b==null?u.target:-1,b);
+        if(bears&&u.delay==0&&(b!=null||v.hp>0))shoot(u,tx,ty,b==null?u.target:-1,b);
     }
     int bleeding=-1;
     private void fireTurret(Base b){
@@ -1097,6 +1217,8 @@ public final class Battle {
         index();
         support.step(this);
         command.step();
+        armorAssault.step(this);
+        history.observe(this);
         if(tick==1||tick%15==0)objectives();
         for(Unit u:units)if(u!=null&&u.hp>0)act(u);
         if(scenery!=null)scenery.tick();

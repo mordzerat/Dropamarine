@@ -40,6 +40,7 @@ final class Works {
             crashed=commit();
         }
         for(int i=0;i<b.w*b.h/80;i++)field(ZONE+2+r.nextInt(b.w-ZONE-20),3+r.nextInt(b.h-8));
+        b.history.barricade(this);
         s.props.sort(Comparator.comparingDouble(p->p.y));
     }
     void pave(float x,float y,float ex,float ey,float half){

@@ -100,6 +100,7 @@ final class Ambush {
                         if(Terrain.shoulder(b,fx,fy,(tx-fx)/span,(ty-fy)/span))score+=6;
                         if(b.covered(tx,ty,fx,fy))score-=4;
                         if(!initial)score-=.12f*(float)Math.sqrt(dist(fx,fy,s.leader().x,s.leader().y));
+                        score+=b.history.ambushScore(b,p);
                         if(score<=best||occupied(b,s,p,target))continue;
                         best=score;chosen=p;point=target;
                     }

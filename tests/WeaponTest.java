@@ -16,7 +16,7 @@ public class WeaponTest {
     static Battle duel(Weapon w,int victim,float distance){
         Battle b=PropTest.range();
         Unit u=PropTest.unit(b,0,bearer(w),20.5f,30.5f),v=PropTest.unit(b,1,victim,20.5f+distance,30.5f);
-        u.arm=w;u.extra=null;u.delay=0;v.hp=1000000;
+        u.arm=w;u.extra=null;u.ordnance=w.capacity;u.delay=0;v.hp=1000000;
         b.morale[0]=b.morale[1]=1000000;
         return b;
     }

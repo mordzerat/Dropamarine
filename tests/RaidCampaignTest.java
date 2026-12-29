@@ -108,7 +108,7 @@ public class RaidCampaignTest extends RaidResolutionTest {
         boolean hq=scenario==Scenario.HQ,sabotage=scenario==Scenario.SABOTAGE,abort=scenario==Scenario.ABORT;
         nexEnabled=nex;
         stationMarket=scenario==Scenario.STATION;
-        initialMarines=marines=stationMarket?271:200;guns=200;food=50;
+        initialMarines=marines=stationMarket?271:200;guns=200;food=50;supplies=10;
         prepare(!hq);
         if(abort){
             var transport=new DropshipTest.Ship("1","Valkyrie");
@@ -171,7 +171,7 @@ public class RaidCampaignTest extends RaidResolutionTest {
             assert b.support.source(FleetSupport.Task.FIRE,b.tick)!=null;
             String denied=b.support.call(b,FleetSupport.Task.FIRE,PAD,b.padY(1),0);
             assert (denied==null)==sabotage;
-            assert fuelDebits==0&&b.support.remaining==(sabotage?2:3);
+            assert fuelDebits==0&&b.support.missions.size()==(sabotage?1:0);
         }
         assert b.active[1]==defenders&&b.command.squads.stream().anyMatch(s->s.team==1
             &&s.site==b.bases.get(site)&&s.post!=null&&s.members.stream().allMatch(u->u.garrison==s.post));
@@ -201,9 +201,16 @@ public class RaidCampaignTest extends RaidResolutionTest {
         p.advance(1);PanelTest.click(p,550,575);assert p.done;
         p.finish();
         assert !annex&&owner.equals("pirates")&&planetOwner.equals(owner);
+        if(!abort){
+            var memory=new DefenseMemory();
+            memory.load(b,owner,mem.get(DefenseMemory.KEY));
+            assert memory.priority(b,b.bases.get(site))&&mem.getExpire(DefenseMemory.KEY)==60;
+        }
         assert !data.containsKey(Invasion.PREFIX+"owner")&&!mem.contains("$nex_recentlyInvaded");
         assert marines==initialMarines-personnel(b.loss[0])&&guns==200-Invasion.cost(b.loss[0],GUNS)&&food==50-b.eaten;
-        assert fuel==(sabotage?275:300)&&fuelDebits==(sabotage?1:0);
+        assert fuel==(sabotage?275:abort?294:300)&&fuelDebits==(sabotage||abort?1:0);
+        assert supplyDebits==(abort?1:0)&&b.support.suppliesUsed==(abort?2:0);
+        if(abort)assert supplies==8;
         if(hq)assert marines<200&&guns<200;
         assert temp.marinesLost==initialMarines-marines&&reputationHits==1&&mem.getExpire("$raid_cooldown")>0;
         assert options.equals(List.of(abort?MarketCMD.RAID_RESULT:MarketCMD.RAID_CONFIRM_CONTINUE));

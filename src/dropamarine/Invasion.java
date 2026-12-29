@@ -108,6 +108,8 @@ final class Invasion {
         battle=new Battle(new World(m.getName(),m.getSize(),m.getId().hashCode(),biome(m),m.getStabilityValue(),sites),
             cargo.getMarines()+plan.men(),(int)cargo.getCommodityQuantity(Commodities.HAND_WEAPONS)+plan.arms(),
             (int)cargo.getCommodityQuantity(Commodities.FOOD),troops,ships.size(),militia,roster.militiaStrength());
+        battle.history.load(battle,old.getId(),mem.get(DefenseMemory.KEY));
+        battle.command.configure(old.getId());
         battle.support.load(sector.getPlayerFleet(),m);
         if(raidData!=null){
             battle.raid=new Raid(battle.bases.size(),raidData.raidType==MarketCMD.RaidType.DISRUPT);
@@ -196,7 +198,7 @@ final class Invasion {
         if(!b.started)return;
         if(b.state!=WON||action<0||action>=ACTION.length||market.getFaction()!=old||
                 action==1&&(recipient<0||recipient>=recipients.size())||action==2&&!canLiberate())action=4;
-        // Support fuel was spent at firing time, before any recovered loot.
+        // Support fuel and supplies were spent at launch, before any recovered loot.
         cargo.removeMarines(cost(b.loss[0],MEN));
         cargo.removeCommodity(Commodities.HAND_WEAPONS,cost(b.loss[0],GUNS));
         cargo.removeCommodity(Commodities.FOOD,b.eaten);
@@ -215,6 +217,7 @@ final class Invasion {
             var recovered=new ArrayList<GroundRaidObjectivePlugin>();
             if(b.state==WON&&b.withdrawal.recovered>0)
                 for(int i=0;i<targets.size();i++)if(b.raid.completed(i))recovered.add(targets.get(i));
+            remember();
             RaidResolution.resolve(dialog,recovered,personnel(b.loss[0]));
             return;
         }
@@ -244,8 +247,16 @@ final class Invasion {
         }
         if(nex()&&(market.getFaction()==old||market.getFaction()==to))
             NexBridge.settleGarrison(market,b,to!=null&&market.getFaction()==to);
+        remember();
         sector.getCampaignUI().addMessage(market.getName()+" | "+ACTION[action]+" | Lost "+cost(b.loss[0],MEN)
-            +" marines and "+cost(b.loss[0],GUNS)+" heavy armaments. Used "+b.eaten+" food and "+b.support.fuelUsed+" fuel.");
+            +" marines and "+cost(b.loss[0],GUNS)+" heavy armaments. Used "+b.eaten+" food, "+b.support.fuelUsed
+            +" fuel and "+b.support.suppliesUsed+" supplies.");
+    }
+    private void remember(){
+        var mem=market.getMemoryWithoutUpdate();
+        if(market.getFaction()!=old){mem.unset(DefenseMemory.KEY);return;}
+        String report=battle.history.record(battle,old.getId());
+        if(report!=null)mem.set(DefenseMemory.KEY,report,60f);
     }
     void transfer(FactionAPI to){
         // A damaged station can have a separate base fleet while it repairs.

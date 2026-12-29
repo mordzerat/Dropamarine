@@ -1,9 +1,12 @@
 package dropamarine;
 
+import org.lwjgl.input.Keyboard;
 import static dropamarine.InterfaceFont.Style.*;
 
 import static dropamarine.Battle.*;
 import static dropamarine.Canvas.*;
+import static dropamarine.TacticalPanel.TOP;
+import static dropamarine.TacticalPanel.BOTTOM;
 
 /** Raid orders, the extraction countdown and the handoff to the campaign's spoils screen. */
 final class RaidUI {
@@ -85,10 +88,109 @@ final class RaidUI {
         Battle b=p.b;
         float dx=200f/b.w,dy=124f/b.h;
         int r=Withdrawal.PAD_HALF;
+        if(p.ask)routes(g,p,true);
         for(int slot=0;slot<b.shipCount;slot++){
             float x=12+(PAD-r)*dx,y=582+(b.padY(b.padForShip(slot))-r)*dy;
             g.fill(x,y,2*r*dx,2*r*dy,fade(CYAN,.35f));
             g.edge(x,y,2*r*dx,2*r*dy,CYAN);
+        }
+    }
+
+    static void click(TacticalPanel p){
+        if(p.press(475,602,149,28))key(p,Keyboard.KEY_F);
+        else if(p.press(631,602,149,28))key(p,Keyboard.KEY_D);
+        else if(p.press(475,673,149,28))key(p,Keyboard.KEY_S);
+    }
+    static void key(TacticalPanel p,int k){
+        ExtractionPlan plan=p.b.withdrawal.plan;
+        if(!p.ask||p.extracting()||plan==null)return;
+        if(k==Keyboard.KEY_F)plan.selected=plan.fast;
+        if(k==Keyboard.KEY_D)plan.selected=plan.safer;
+        if(plan.smokeBlock!=null||plan.selected.screen<0)plan.smoke=false;
+        else if(k==Keyboard.KEY_S)plan.smoke=!plan.smoke;
+        p.pickupWindow=plan.selected.window;
+    }
+    private static void routes(Canvas g,TacticalPanel p,boolean mini){
+        Battle b=p.b;
+        ExtractionPlan plan=b.withdrawal.plan;
+        if(plan==null)return;
+        float dx=mini?200f/b.w:p.zoom,dy=mini?124f/b.h:p.zoom;
+        float ox=(mini?12:p.sx(0))+.5f*dx,oy=(mini?582:p.sy(0))+.5f*dy;
+        float l=p.railed()?195:1,r=1200-l;
+        for(int[] line:plan.selected.lines){
+            for(int i=1;i<line.length;i++){
+                int a=line[i-1],c=line[i];
+                boolean exposed=plan.fire[c]>0;
+                // Join consecutive samples within the same fire lane.
+                int end=Math.min(line.length,i+(mini?5:p.zoom>7?2:4));
+                while(i+1<end&&(plan.fire[line[i+1]]>0)==exposed)c=line[++i];
+                if(a==c)continue;
+                float x=ox+(a%b.w)*dx,y=oy+(a/b.w)*dy,u=ox+(c%b.w)*dx,v=oy+(c/b.w)*dy;
+                if(!mini&&(x<l||x>r||u<l||u>r||y<TOP+1||y>BOTTOM-1||v<TOP+1||v>BOTTOM-1))continue;
+                if(!mini)g.line(x,y,u,v,5,0x80000000);
+                g.line(x,y,u,v,mini?1.5f:exposed?4:2.5f,exposed?RED:CYAN);
+            }
+        }
+        if(plan.smoke){
+            int q=plan.selected.screen;
+            float x=ox+(q%b.w)*dx,y=oy+(q/b.w)*dy;
+            int radius=FleetSupport.Task.SMOKE.radius;
+            for(int i=0;i<32;i++){
+                double a=Math.PI*i/16,c=Math.PI*(i+1)/16;
+                float u=x+dx*radius*(float)Math.cos(a),v=y+dy*radius*(float)Math.sin(a);
+                float m=x+dx*radius*(float)Math.cos(c),n=y+dy*radius*(float)Math.sin(c);
+                if(mini?u>12&&u<212&&m>12&&m<212&&v>582&&v<706&&n>582&&n<706:
+                        u>l&&u<r&&m>l&&m<r&&v>TOP&&v<BOTTOM&&n>TOP&&n<BOTTOM)
+                    g.line(u,v,m,n,mini?1:2,GOLD);
+            }
+        }
+    }
+
+    static void confirm(Canvas g,TacticalPanel p){
+        Battle b=p.b;Raid raid=b.raid;
+        if(b.withdrawal.plan==null)p.pickupWindow=b.withdrawal.preview(b);
+        ExtractionPlan plan=b.withdrawal.plan;
+        int alive=b.withdrawal.left(b);
+        boolean none=alive==0;
+        g.fill(0,TOP,1200,BOTTOM-TOP,0x48000004);
+        routes(g,p,false);
+        g.fill(218,569,980,150,INK);g.scan(218,569,980,150);
+        g.panel(224,575,965,138);
+        g.fill(458,585,1,117,EDGE);g.fill(797,585,1,117,EDGE);
+        g.text(raid==null?"Withdraw?":none?"End the raid?":"Extract?",244,584,TITLE,TEXT);
+        g.text(none?"No survivors":"Orders will be locked.",245,611,BODY,GOLD);
+        Overlay.choice(g,640,raid==null?"1. Withdraw [Enter]":none?"1. End raid [Enter]":"1. Extract [Enter]");
+        Overlay.choice(g,674,p.planning?"2. Keep planning [Esc]":"2. Keep fighting [Esc]");
+        if(none){
+            g.text("No troops remain on the ground.",475,594,BODY,TEXT);
+            g.text("You can still send reinforcements.",475,620,BODY,TEXT);
+        }else{
+            boolean safer=plan.selected==plan.safer;
+            g.text("Pickup route",475,581,HEADING,TEXT);
+            g.right("Liftoff in "+Overlay.time(p.pickupWindow+HZ-1),780,582,BODY,GOLD);
+            g.btn(475,602,149,28,"Fastest [F]",!safer,false);
+            g.btn(631,602,149,28,"Safer [D]",safer,false);
+            int risk=plan.selected.risk;
+            g.text(risk>0?"Marines crossing fire lanes   "+plan.selected.exposed:"No known fire lanes on route",
+                475,634,BODY,risk>0?RED:CYAN);
+            int saved=plan.fast.risk-plan.safer.risk;
+            if(saved>0)g.text("Safer route   ~"+Math.round(100f*saved/plan.fast.risk)+"% less exposure",475,651,BODY,TEXT);
+            else g.text("Both routes have the same risk.",475,651,BODY,MUTED);
+            String reason=plan.selected.screen<0?"No infantry en route":plan.smokeBlock;
+            g.btn(475,673,149,28,"Smoke [S]",plan.smoke,reason!=null);
+            g.text(g.fit(reason!=null?reason:FleetSupport.Task.SMOKE.cost(),151,BODY),633,679,BODY,reason!=null?MUTED:plan.smoke?GOLD:TEXT);
+        }
+        g.text("Surviving marines",815,585,BODY,TEXT);
+        g.right(""+alive,1170,585,HEADING,none?RED:CYAN);
+        g.text(raid==null?"Marines lost":"Objectives secured",815,609,BODY,TEXT);
+        g.right(raid==null?""+personnel(b.loss[0]):raid.done()+" / "+raid.total(),1170,609,HEADING,raid==null||raid.done()==0?GOLD:CYAN);
+        String progress=raid==null?"Colony ownership will stay unchanged.":
+            none||raid.done()==0?"You will return empty-handed.":raid.done()<raid.total()?
+            "Unsecured objectives will be forfeited.":"One survivor must board to claim the spoils.";
+        g.text(progress,815,637,BODY,raid!=null&&(none||raid.done()<raid.total())?GOLD:TEXT);
+        if(!none){
+            g.text(b.command.extractionThreatened()?"Enemy troops are closing in.":"All units will stop fighting and return.",815,659,BODY,b.command.extractionThreatened()?RED:TEXT);
+            g.text("Anyone left behind will be lost.",815,681,BODY,GOLD);
         }
     }
     static void zone(Canvas g,TacticalPanel p){

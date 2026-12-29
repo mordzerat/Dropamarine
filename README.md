@@ -1,12 +1,12 @@
 # Dropamarine
 
-**[Download Dropamarine 0.3.15](https://github.com/mordzerat/Dropamarine/releases/download/v0.3.15/Dropamarine-0.3.15.zip)** · **Starsector 0.98.5a-RC10** · [Release notes](https://github.com/mordzerat/Dropamarine/releases/tag/v0.3.15)
+**Dropamarine 0.3.16** · **Starsector 0.98.5a-RC10** · [Downloads and release notes](https://github.com/mordzerat/Dropamarine/releases)
 
 Command marines, heavy infantry, tanks and mechs in real time. Raid a colony for specific objectives and get your troops back to the ships, or invade and fight for control of the planet.
 
 Dropamarine works in the vanilla campaign and with [Nexerelin](https://fractalsoftworks.com/forum/index.php?topic=9175.0). You can choose between Dropamarine and Nexerelin's ground battles for each invasion.
 
-![Tanks and mechs cover marines at Frostline's spaceport. The fleet support panel shows five available ships, strike costs and fuel remaining.](docs/battle.png)
+![Orbital fire targets marines on Frostline. The two rings show the lethal area and blast radius. The fleet support panel shows ready ships, costs, fuel and supplies.](docs/battle.png)
 
 [Install](#install) · [First battle](#your-first-battle) · [Fleet support](#fleet-support) · [Units](#units) · [Controls](#controls) · [Questions](#questions)
 
@@ -23,13 +23,25 @@ Dropamarine works in the vanilla campaign and with [Nexerelin](https://fractalso
 - **Fleet strength.** Compare ship counts and total deployment points (DP) directly on the encounter screen. The panel also shows DP by class when space permits.
 - **Infantry and armor.** Infantry clear buildings room by room. Tanks and mechs hold the streets or bring the walls down.
 - **Up to 1,000 units.** Give orders yourself or let squads advance on their own. You can pause at any time.
-- **Extraction.** When you withdraw, troops stop fighting and head for the ships. They have to reach one of the occupied pads marked in cyan. Anyone left behind is lost.
+- **Extraction.** Compare return routes and queue smoke before committing. Once you confirm, troops stop fighting and head for the ships. Anyone left behind is lost.
+
+## What's new in 0.3.16
+
+* **Read the commander.** Check the garrison heading on the overview. Aggressive, defensive, mobile and attritional commanders commit reserves differently and can respond to two attacks at once.
+* **Vary your approach.** A colony remembers the last attack for 60 campaign days. Expect different ambush positions, patrols and guards when you return. The garrison uses the troops it has left.
+* **Break through with armor.** Tanks and mechs on Advance can flank when stalled and reverse into cover when badly damaged. Select armor and press **V**, then click a hostile facility to demolish and occupy it. Troops inside can be injured.
+* **Call in the fleet.** Each ship rearms independently. Hold **Shift** to mark several targets while paused. The fleet can keep supporting you as long as it has fuel and supplies.
+* **Pin defenders before orbital fire.** The inner ring shows where a shell can kill exposed marines in one hit. Suppressed squads react more slowly to the warning.
+* **Watch the launchers.** Marines and mechs fire one anti-armor round at a time. Hover over a unit card to see how many are left. Guns keep firing after the racks empty.
+* **Cover infantry with pulse drones.** Regular marines and heavy infantry on both sides carry short-range drones that automatically engage tanks and mechs. Each has three shots. Hover over the unit card to check remaining charges.
+* **Protect your armor.** Keep heavy infantry within three cells of a tank or mech to divert a drone shot every 12 seconds. Destroyers can jam enemy drones before you push forward.
+* **Plan the trip back.** Compare **Fastest [F]** with **Safer [D]**. A ready frigate can lay **Smoke [S]** for 2 supplies. Confirmation locks all unit and support orders.
 
 ## Install
 
 The [Starsector release announcement](https://fractalsoftworks.com/2026/11/11/starsector-0-98-5a-release/) lists **0.98.5a**. The exact game build required by this mod is **0.98.5a-RC10**. Nexerelin is optional.
 
-1. Download [Dropamarine-0.3.15.zip](https://github.com/mordzerat/Dropamarine/releases/download/v0.3.15/Dropamarine-0.3.15.zip) from the release assets. It includes the compiled mod and its source.
+1. Use the complete `Dropamarine-0.3.16.zip` package. [Release assets](https://github.com/mordzerat/Dropamarine/releases) include the compiled mod and its source.
 2. With Starsector closed, extract the ZIP into the game's `mods` folder. Check that `mods/Dropamarine/mod_info.json` exists.
 3. Enable **Dropamarine** in the launcher and start the game.
 
@@ -53,29 +65,29 @@ Leaving the planning screen before you deploy costs nothing. The [field guide](d
 
 ## Fleet support
 
-Press **B** after landing in a raid or invasion. Pick an order, then click the battlefield. The panel shows the responding ship, available fuel and cooldowns. Right-click or press **Esc** to cancel targeting.
+Press **B** after landing in a raid or invasion. Pick an order, then click the battlefield. Hold **Shift** to repeat the order with the next ready ship. Right-click or press **Esc** to stop targeting.
 
-| Order | Ship | Cost | Effect |
-| --- | --- | --- | --- |
-| **Air strike [C]** | Carrier with a combat wing | 10 fuel | Drag to aim a strafing or bombing run. Click for a horizontal pass. |
-| **Orbital fire [O]** | Cruiser or capital warship | 25 fuel | Hit troops or a structure with one shell after three seconds. Orbital defenses can block this even when a quick raid is allowed. |
-| **Jam defenses [J]** | Destroyer | No fuel | Silence the highlighted enemy vehicles and turrets for five seconds. If every target leaves before the pulse, you get the call back. |
-| **Smoke screen [S]** | Frigate | No fuel | For nine seconds, exposed infantry inside take 30% less direct fire from outside the screen. Flames and blasts still get through. |
-| **Airdrop [D]** | Troop transport or ground support ship | 8 reserve marines, 8 DP and normal rations | Mark clear ground near your troops or a secured site. Keep it clear of enemies for three seconds. |
+| Order | Ship | Cargo per use | Rearm | Effect |
+| --- | --- | --- | --- | --- |
+| **Air strike [C]** | Carrier with a combat wing | 10 fuel | 35s | Drag to aim a strafing or bombing run. Click for a horizontal pass. |
+| **Orbital fire [O]** | Cruiser or capital warship | 25 fuel | 45s | One shell hits troops or a building after three seconds. Requires orbital clearance. |
+| **Jam defenses [J]** | Destroyer | 3 supplies | 28s | Disable marked enemy drones, vehicle weapons and turrets for five seconds. |
+| **Smoke screen [S]** | Frigate | 2 supplies | 20s | For nine seconds, exposed infantry inside take 30% less damage from direct fire coming from outside. |
+| **Airdrop [D]** | Troop transport or ground support ship | 6 fuel + 2 supplies | 30s | Land 8 reserve marines on clear ground after three seconds. Uses 8 DP and normal rations. |
 
-Your fleet shares **three calls per battle**. Wait 20 seconds between calls and 45 seconds before using the same ship again. A ready specialist gets priority, so a cruiser can fire while your carrier stays available. Strikes spend fuel once when they fire. Canceled strikes cost nothing.
+**There is no limit on calls per battle.** With 10 ready cruisers, firing one leaves nine available immediately. With 250 fuel you can order all 10 to fire together. Each ship can fire again after its own 45 seconds of battle time.
 
-**Drop more troops [R]** still uses the regular landing pads and spends no support calls. See the [field guide](docs/GUIDE.md#fleet-support) for targeting ranges and drop zone rules.
+**Drop more troops [R]** still uses the regular landing pads and normal DP limits. Support cooldowns and cargo costs do not apply to these waves. See the [field guide](docs/GUIDE.md#fleet-support) for targeting ranges and drop zone rules.
 
 ## Units
 
 | Unit | Marines | Heavy armaments | Deployment points | Weapons |
 | --- | ---: | ---: | ---: | --- |
-| Marine | 1 | 0 | 1 | Machine gun, pulse rifle or Annihilator rockets |
-| Heavy infantry | 1 | 1 | 2 | Heavy machine gun, flamethrower or heavy blaster |
+| Marine | 1 | 0 | 1 | Machine gun or pulse rifle. Two Annihilator rockets per five marines and one anti-armor drone per eight |
+| Heavy infantry | 1 | 1 | 2 | Heavy machine gun, flamethrower or heavy blaster. One anti-armor drone per five |
 | Tank | 3 | 5 | 10 | Hellbore cannon or Mark IX autocannon, plus a coaxial gun |
-| Assault mech | 1 | 10 | 15 | Assault chaingun or pulse laser, plus Swarmer missiles |
-| Heavy mech | 2 | 20 | 30 | High intensity laser or plasma cannon, plus Harpoon missiles |
+| Assault mech | 1 | 10 | 15 | Assault chaingun or pulse laser and 4 Swarmer missiles |
+| Heavy mech | 2 | 20 | 30 | High intensity laser or plasma cannon and 2 Harpoon missiles |
 
 Each side can have 400 to 600 deployment points on the ground, depending on relative strength and the objectives it holds.
 
@@ -90,6 +102,7 @@ Each side can have 400 to 600 deployment points on the ground, depending on rela
 | Set or recall a group | Ctrl+1 through Ctrl+9 to set, then press the number or click its button |
 | Move, capture or focus fire | Right-click terrain, a building or an enemy |
 | Attack move or target a building | A, then click |
+| Breach and occupy a facility | Select tanks or mechs, press V, then click the building. Right-click or Esc cancels targeting |
 | Advance in autonomous squads | G |
 | Cycle interiors, roofs and automatic cutaways | I |
 | Inspect movement, sight and cover | T, then move the cursor |
@@ -97,11 +110,12 @@ Each side can have 400 to 600 deployment points on the ground, depending on rela
 | Queue orders | Hold Shift while issuing an order |
 | Hold position | H |
 | Call reinforcements | Drop more troops or R, then Enter to deploy |
-| Call fleet support | B after landing, choose an order, then click the map. Right-click or Esc cancels targeting |
+| Call fleet support | B after landing, choose an order, then click the map. Hold Shift to repeat. Right-click or Esc stops targeting |
 | Pause or change speed | Space to pause, F to toggle 1× and 3× |
 | Move the camera | Arrow keys, middle-drag, mouse wheel to zoom, click or drag the minimap, Home for the whole map |
 | Send troops far away | Right-click the minimap |
 | Withdraw from battle | Withdraw or Esc, then 1 or Enter to confirm. Cancel with 2 or Esc |
+| Plan withdrawal or extraction | F for fastest, D for safer, S toggles frigate smoke. Available only before confirmation |
 | Locate the last returning unit | L during withdrawal or extraction |
 
 ## Questions

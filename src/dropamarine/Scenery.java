@@ -7,6 +7,7 @@ import static dropamarine.Canvas.*;
 /** Local battle damage. No references to campaign objects or use of the battle RNG. */
 final class Scenery {
     final Battle b;
+    final FireEffects fireEffects=new FireEffects();
     final District district;
     // Objects on the prop sheet. Sizes in cells when lying along x.
     static final int BOX=0,STACK=1,WALL=2,BARRIER=3,BAGS=4,CRATES=5,FUEL=6,GENERATOR=7,POST=8,LAMP=9,PIPES=10,PLANTER=11,
@@ -474,6 +475,7 @@ final class Scenery {
         if(age<burn)Theater.smoke(g,x,y,z*(a.kind==LIFTER?1.4f:a.kind==FUEL?1.05f:.58f),age);
     }
     void fire(Canvas g,TacticalPanel p){
+        fireEffects.draw(g,p);
         float z=p.zoom;
         for(Scar a:bursts){
             if(a==null)break;

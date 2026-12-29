@@ -19,7 +19,7 @@ public class FleetSupportTest extends CampaignTest {
         ca=new DropshipTest.Ship("Zenith","Eagle"),dd=new DropshipTest.Ship("Vigil","Hammerhead"),
         ff=new DropshipTest.Ship("Wisp","Wolf"),tr=new DropshipTest.Ship("Resolute","Valkyrie",ShipTypeHints.TRANSPORT);
     void fleet(){
-        setup();ships.clear();temp.canBombard=true;
+        setup();ships.clear();temp.canBombard=true;supplies=100;
         cv.carrier=true;cv.size=HullSize.CRUISER;cv.wings=List.of("broadsword");
         ca.size=HullSize.CRUISER;ff.size=HullSize.FRIGATE;tr.civilian=true;
         ships.addAll(List.of(dd.member,ff.member,tr.member,ca.member,cv.member,dd.member));
@@ -66,9 +66,9 @@ public class FleetSupportTest extends CampaignTest {
         ca.unready=true;
         Battle b=deployed();f=b.support;
         assert f.call(b,AIR,14,30,0)==null;
-        b.tick=FleetSupport.INTERVAL;
-        assert f.call(b,FIRE,14,30,0).equals("Ready in 25s");
-        b.tick=FleetSupport.REARM;
+        b.tick=20*HZ;f.step(b);
+        assert f.call(b,FIRE,14,30,0).equals("Ready in 15s");
+        b.tick=AIR.cooldown;
         assert f.call(b,FIRE,14,30,0)==null;
         ca.unready=false;
         cv.builtIn=List.of();cv.wings=List.of("broadsword");
@@ -82,11 +82,11 @@ public class FleetSupportTest extends CampaignTest {
         while(x<53&&f.target(b,DROP,x,y)!=null)x++;
         assert x<53;
         Unit enemy=b.units[1];place(enemy,x+2,y,0);
-        assert f.call(b,DROP,x,y,0)!=null&&f.remaining==3;
+        assert f.call(b,DROP,x,y,0)!=null&&f.missions.isEmpty();
         place(enemy,x+10,y,0);
         assert f.call(b,DROP,x,y,0)==null;
         place(enemy,x+2,y,0);b.tick=DROP.delay;f.step(b);
-        assert f.remaining==3&&b.landed==1&&b.used[0]==1&&f.mission==null;
+        assert f.missions.isEmpty()&&b.landed==1&&b.used[0]==1&&f.missions.isEmpty();
         place(enemy,x+10,y,0);
         assert f.call(b,DROP,x,y,0)==null;
         b.tick+=DROP.delay;f.step(b);
@@ -96,9 +96,10 @@ public class FleetSupportTest extends CampaignTest {
     void preserveCarrier(){
         Collections.swap(ships,ships.indexOf(ca.member),ships.indexOf(cv.member));
         Battle b=deployed();var f=b.support;
-        assert f.call(b,FIRE,14,30,0)==null&&f.mission.ship.hull.member()==ca.member;
-        for(int i=0;i<FleetSupport.INTERVAL;i++)b.step();
-        assert f.call(b,AIR,14,30,0)==null&&f.mission.ship.hull.member()==cv.member;
+        assert f.call(b,FIRE,14,30,0)==null&&f.missions.get(0).ship.hull.member()==ca.member;
+        assert f.call(b,AIR,14,30,0)==null&&f.missions.get(1).ship.hull.member()==cv.member;
+        assert f.source(FIRE,b.tick).hull.member()==cv.member;
+        b.tick=FIRE.cooldown;
         assert f.source(FIRE,b.tick).hull.member()==ca.member;
         Collections.swap(ships,ships.indexOf(ca.member),ships.indexOf(cv.member));
     }
@@ -108,34 +109,62 @@ public class FleetSupportTest extends CampaignTest {
         var post=new Base(new Site("post","Tower",1,false),16,30,1,1,1,1);
         b.bases.set(1,post);
         post.owner=0;
-        assert f.call(b,JAM,15,30,0)!=null&&f.remaining==3&&f.next==0;
+        assert f.call(b,JAM,15,30,0)!=null&&f.missions.isEmpty()&&f.source(JAM,0).ready==0;
         post.owner=1;post.hp=0;
         assert f.call(b,JAM,15,30,0)!=null;
         post.hp=post.max;
         assert f.call(b,JAM,15,30,0)==null;
         post.owner=0;
         b.tick=JAM.delay;f.step(b);
-        assert f.mission==null&&post.jammedUntil==0&&f.remaining==3;
+        assert f.missions.isEmpty()&&post.jammedUntil==0&&supplyDebits==0;
         b.reserve[1][2]=1;b.deploy(1,2,1);var tank=b.units[2];place(tank,15,30,0);
         assert f.call(b,JAM,15,30,0)==null;
         place(tank,28,30,0);b.tick+=JAM.delay;f.step(b);
-        assert f.mission==null&&f.remaining==3&&f.next==b.tick&&tank.jammedUntil==0;
+        assert f.missions.isEmpty()&&supplyDebits==0&&f.source(JAM,b.tick).ready==b.tick&&tank.jammedUntil==0;
         assert f.call(b,JAM,20,30,0)==null;
+    }
+    void droneJammer(){
+        supplies=6;supplyDebits=0;
+        Battle b=deployed();var f=b.support;
+        b.reserve[1][0]=8;
+        assert b.deploy(1,0,8)==8;
+        Unit pilot=b.units[8];
+        place(pilot,18,30,0);
+        pilot.begin(b.cell(18,30),HOLD,-1);
+        pilot.delay=pilot.delay2=999;
+        Unit tank=PropTest.unit(b,0,2,10,30);
+        assert FleetSupport.jammable(b,pilot)&&!FleetSupport.jammable(b,b.units[1]);
+        assert f.call(b,JAM,18,30,0)==null;
+        b.tick=12;
+        ArmorDroneTest.run(b,JAM.delay-13,pilot);
+        assert tank.droneReady>b.tick&&supplies==6;
+        pilot.burst=2;
+        b.tick++;f.step(b);
+        assert pilot.drone.jammedUntil==b.tick+5*HZ&&tank.droneReady==b.tick;
+        assert pilot.jammedUntil==0&&pilot.burst==2&&pilot.drone.charges==3;
+        assert !FleetSupport.jammable(b,pilot)&&supplies==3&&supplyDebits==1;
+        pilot.burst=0;
+        ArmorDroneTest.run(b,5*HZ-1,pilot);
+        assert tank.hp==HP[2]&&pilot.drone.charges==3;
+        ArmorDroneTest.run(b,2*HZ,pilot);
+        assert tank.hp==HP[2]-26&&pilot.drone.charges==2;
+        pilot.drone.charges=0;
+        assert f.target(b,JAM,18,30)!=null:"empty drone offered as a target";
     }
     void strikeCosts(){
         for(var task:List.of(AIR,FIRE)){
             int price=task==AIR?10:25;
             fuel=price-.1f;fuelDebits=0;
             Battle b=deployed();var f=b.support;
-            assert f.call(b,task,14,30,0)!=null&&f.remaining==3&&fuelDebits==0;
+            assert f.call(b,task,14,30,0)!=null&&f.missions.isEmpty()&&fuelDebits==0;
             fuel=price;assert f.call(b,task,14,30,0)==null;
             fuel=0;b.tick=task.delay;f.step(b);
-            assert f.remaining==3&&f.mission==null&&f.fuelUsed==0&&fuelDebits==0;
+            assert f.missions.isEmpty()&&f.fuelUsed==0&&fuelDebits==0;
             fuel=price;
             assert f.call(b,task,14,30,0)==null;
-            var ship=f.mission.ship.hull.member();int index=ships.indexOf(ship);
+            var ship=f.missions.get(0).ship.hull.member();int index=ships.indexOf(ship);
             ships.remove(index);b.tick+=task.delay;f.step(b);ships.add(index,ship);
-            assert f.remaining==3&&fuel==price&&fuelDebits==0;
+            assert f.missions.isEmpty()&&fuel==price&&fuelDebits==0;
             assert f.call(b,task,14,30,0)==null;
             b.withdrawal.begin(b);RaidBattleTest.complete(b);
             assert fuelDebits==0&&fuel==price;
@@ -146,7 +175,7 @@ public class FleetSupportTest extends CampaignTest {
             assert f.fuelUsed==price&&fuelDebits==1&&fuel==.5f;
             if(task==AIR){
                 for(int i=0;i<HZ;i++){b.tick++;f.step(b);}
-                assert f.mission.fired==7&&fuelDebits==1;
+                assert f.missions.get(0).fired==7&&fuelDebits==1;
             }
             b.withdrawal.begin(b);RaidBattleTest.complete(b);
             assert fuelDebits==1&&fuel==.5f;
@@ -155,47 +184,46 @@ public class FleetSupportTest extends CampaignTest {
         var b=deployed();var f=b.support;
         assert f.call(b,AIR,14,30,0)==null;
         for(int i=0;i<AIR.delay+HZ;i++)b.step();
-        assert f.mission.fired==3&&fuel==0&&fuelDebits==1;
+        assert f.missions.get(0).fired==3&&fuel==0&&fuelDebits==1;
         cv.wings=List.of("broadsword");fuel=300;fuelDebits=0;
     }
     void clearance(){
         var b=deployed();var f=b.support;
         Object saved=data.remove("$MarketCMD_temp");
-        assert f.call(b,FIRE,14,30,0)!=null&&f.remaining==3;
+        assert f.call(b,FIRE,14,30,0)!=null&&f.missions.isEmpty();
         data.put("$MarketCMD_temp","other plugin");
-        assert f.call(b,FIRE,14,30,0)!=null&&f.remaining==3;
+        assert f.call(b,FIRE,14,30,0)!=null&&f.missions.isEmpty();
         data.put("$MarketCMD_temp",saved);
         var site=b.bases.get(1);place(b.units[0],site.x-14,site.y,0);
         assert f.call(b,FIRE,site.x,site.y,0)==null;
         temp.canBombard=false;b.tick=FIRE.delay;f.step(b);
-        assert f.remaining==3&&site.damage==0&&fuelDebits==0&&f.mission==null;
+        assert f.missions.isEmpty()&&site.damage==0&&fuelDebits==0;
         assert f.call(b,AIR,site.x,site.y,0)==null;
         temp.canBombard=true;
     }
     void settleStrikes(){
-        fuel=35.5f;fuelDebits=0;
+        fuel=35.5f;fuelDebits=0;supplies=5;supplyDebits=0;
         var session=new Invasion(market,null);
         var b=session.battle;
         b.deploy(0,0,8);
         var spotter=b.units[0];
-        for(var task:List.of(FIRE,AIR)){
+        for(var task:List.of(FIRE,AIR,SMOKE)){
             assert b.support.call(b,task,spotter.x,spotter.y,0)==null;
-            int ticks=task==FIRE?FleetSupport.INTERVAL:AIR.delay;
-            for(int i=0;i<ticks;i++)b.step();
         }
+        for(int i=0;i<FIRE.delay;i++)b.step();
         assert fuelDebits==2&&b.support.fuelUsed==35&&fuel==.5f;
         b.withdrawal.begin(b);RaidBattleTest.complete(b);
         session.settle(4,0);session.settle(4,0);
-        assert fuelDebits==2&&fuel==.5f&&guns==30&&food==6&&supplies==0;
+        assert fuelDebits==2&&fuel==.5f&&guns==30&&food==6&&supplies==3&&supplyDebits==1;
     }
     void drop(){
         Battle b=deployed();
         var f=b.support;
-        assert f.call(b,DROP,-5,30,0)!=null&&f.remaining==3;
-        assert f.call(b,DROP,b.w-8,30,0)!=null&&f.remaining==3;
+        assert f.call(b,DROP,-5,30,0)!=null&&f.missions.isEmpty();
+        assert f.call(b,DROP,b.w-8,30,0)!=null&&f.missions.isEmpty();
         assert f.call(b,DROP,14,36,0)==null;
-        assert f.remaining==2&&b.landed==1&&b.used[0]==1;
-        assert f.call(b,SMOKE,14,36,0)!=null;
+        assert f.missions.size()==1&&b.landed==1&&b.used[0]==1;
+        assert f.call(b,SMOKE,14,36,0)==null;
         for(int i=1;i<DROP.delay;i++)b.step();
         assert b.active[0]==1;
         b.step();
@@ -208,7 +236,7 @@ public class FleetSupportTest extends CampaignTest {
         var baseline=deployed();
         baseline.deploy(0,0,2);b.deploy(0,0,2);
         assert b.units[9].x==baseline.units[1].x&&b.units[9].y==baseline.units[1].y;
-        assert b.eaten==2&&b.waveUnits==3&&f.remaining==2;
+        assert b.eaten==2&&b.waveUnits==3&&f.fuelUsed==6&&f.suppliesUsed==4;
         b.hit(b.units[1],999);b.withdrawal.begin(b);
         assert f.call(b,DROP,14,36,0)!=null;
         RaidBattleTest.complete(b);
@@ -219,16 +247,16 @@ public class FleetSupportTest extends CampaignTest {
         b.deploy(0,0,b.capacity(0,0));
         int landed=b.landed;
         b.tick=DROP.delay;f.step(b);
-        assert b.landed==landed&&f.remaining==3&&f.mission==null&&f.source(DROP,b.tick).ready==b.tick;
+        assert b.landed==landed&&f.missions.isEmpty()&&f.source(DROP,b.tick).ready==b.tick;
         b=deployed();f=b.support;
         assert f.call(b,DROP,14,36,0)==null;
         b.withdrawal.begin(b);b.step();
-        assert b.landed==1&&f.mission==null;
+        assert b.landed==1&&f.missions.isEmpty();
         b=deployed();f=b.support;
         assert f.call(b,DROP,14,36,0)==null;
         ships.remove(tr.member);
         b.tick=DROP.delay;f.step(b);
-        assert b.landed==1&&f.remaining==3;
+        assert b.landed==1&&f.missions.isEmpty();
         ships.add(tr.member);
     }
     void effects(){
@@ -244,22 +272,20 @@ public class FleetSupportTest extends CampaignTest {
         assert b.exposure(u,r.x,r.y,Weapon.ALL[4])==1;
         assert b.exposure(u,r.x,r.y,Weapon.ALL[6])==1;
         b.tick+=9*HZ;f.step(b);
-        assert f.mission==null;
+        assert f.missions.isEmpty();
         b.reserve[1][2]=2;b.deploy(1,2,2);
         var gun=b.units[1];place(gun,15,30,0);gun.burst=3;
-        b.tick=FleetSupport.INTERVAL;
+        b.tick=20*HZ;
         assert f.call(b,JAM,14,30,0)==null;
         b.tick+=JAM.delay;f.step(b);
         assert gun.jammedUntil==b.tick+5*HZ&&gun.burst==0&&b.units[2].jammedUntil==0;
-        assert f.call(b,AIR,14,30,0)!=null;
-        b.tick=2*FleetSupport.INTERVAL;
         assert f.call(b,AIR,14,30,0)==null;
+        assert f.call(b,AIR,14,30,0)!=null;
         assert f.source(FIRE,b.tick).hull.member()==ca.member;
         b.indexUnits();
         for(int i=0;i<3*HZ;i++){b.tick++;f.step(b);}
         assert gun.hp<HP[2]&&gun.hp>HP[2]/2&&u.hp==health;
-        b.tick+=FleetSupport.REARM;
-        assert f.call(b,FIRE,14,30,0)!=null&&f.remaining==0;
+        assert f.call(b,FIRE,14,30,0)==null;
     }
     void turret(){
         Battle b=deployed();
@@ -272,7 +298,7 @@ public class FleetSupportTest extends CampaignTest {
         assert u.hp==HP[0]-(int)((18-ARM[0])*.7f):u.hp;
         b.soft[b.cell(u.x+1,u.y)]=1;
         assert b.exposure(u,post.x,post.y,null)==COVER;
-        b.tick=FleetSupport.INTERVAL;
+        b.tick=20*HZ;
         assert b.support.call(b,JAM,post.x,post.y,0)==null;
         b.tick+=JAM.delay;b.support.step(b);
         int hp=u.hp;b.objectives();assert u.hp==hp;
@@ -291,9 +317,9 @@ public class FleetSupportTest extends CampaignTest {
             b.tick++;f.step(b);f.step(b);
             assert site.damage==185*call&&site.owner==1&&!b.raid.secured(1);
             assert f.fuelUsed==25*call;
-            b.tick+=FleetSupport.REARM;
+            b.tick+=FIRE.cooldown;
         }
-        assert f.remaining==0;
+        assert f.call(b,FIRE,site.x,site.y,0)==null;
         ca.size=HullSize.CRUISER;
     }
     TacticalPanel panel(){
@@ -309,7 +335,7 @@ public class FleetSupportTest extends CampaignTest {
         p.paint(view);
         javax.imageio.ImageIO.write(view.screen,"png",new java.io.File(root,"build/fleet-support.png"));
         key(p,Keyboard.KEY_D);assert p.support.selected==DROP;
-        key(p,Keyboard.KEY_ESCAPE);assert !p.ask&&!p.support.open&&p.b.support.remaining==3;
+        key(p,Keyboard.KEY_ESCAPE);assert !p.ask&&!p.support.open&&p.b.support.missions.isEmpty();
         key(p,Keyboard.KEY_B);key(p,Keyboard.KEY_R);assert p.planning&&!p.support.open;
         key(p,Keyboard.KEY_R);key(p,Keyboard.KEY_B);click(p,261,607);
         assert p.support.selected==AIR;
@@ -325,7 +351,7 @@ public class FleetSupportTest extends CampaignTest {
             case "isMouseEvent","isLMBUpEvent","isMouseUpEvent" -> true;
             default -> null;
         });
-        assert !p.support.open&&p.b.support.mission.dy>.99f;
+        assert !p.support.open&&p.b.support.missions.get(0).dy>.99f;
         p.advance(.1f);assert p.b.tick==0;
         key(p,Keyboard.KEY_B);key(p,Keyboard.KEY_X);assert p.ask&&!p.support.open;
         key(p,Keyboard.KEY_RETURN);key(p,Keyboard.KEY_B);assert p.extracting()&&!p.support.open;
@@ -334,10 +360,10 @@ public class FleetSupportTest extends CampaignTest {
         init();
         var test=new FleetSupportTest();
         test.fleet();test.roster();test.preserveCarrier();test.jammerTargets();
-        test.strikeCosts();test.clearance();test.drop();test.contestedDrop();assert test.fuelDebits==0;
+        test.strikeCosts();test.clearance();test.drop();test.contestedDrop();assert test.fuelDebits==2;
         test.effects();test.turret();test.bombard();
         try{test.controls(args[0]);}catch(Exception e){throw new AssertionError(e);}
-        test.settleStrikes();
+        test.settleStrikes();test.droneJammer();
         System.out.println("Ship selection, strike costs, orbital permissions, jamming, drops, pad independence and controls passed.");
     }
 }

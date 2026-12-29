@@ -30,8 +30,8 @@ final class Command {
     private final List<Unit> recruits=new ArrayList<>();
     private final Map<String,Integer> reports=new HashMap<>();
     private final List<Base> fronts=new ArrayList<>();
-    private Base counter;
-    private int counterUntil,serial,nextReview;
+    Commander commander;
+    private int serial,nextReview;
 
     static final class Squad {
         final List<Unit> members=new ArrayList<>();
@@ -42,7 +42,7 @@ final class Command {
         int nextAmbush;
         Flank.Route flank;
         Phase phase;
-        Base site;
+        Base site,relief;
         FloorPlan post;
         int since,dest,health,strength,rank;
         float suppression,pressure;
@@ -57,24 +57,33 @@ final class Command {
             return hp;
         }
     }
-    Command(Battle b){this.b=b;}
+    Command(Battle b){this.b=b;configure("");}
+    void configure(String faction){commander=Commander.pick(b,faction);}
+    boolean suppressed(Unit u){
+        Squad s=roster.get(u);
+        return s!=null&&(s.suppression>.25f||s.phase==FALL_BACK);
+    }
     boolean extractionThreatened(){return interception.contested();}
     void deploy(Unit u){if(u.team==1)recruits.add(u);}
     void deployGarrison(){
         if(recruits.isEmpty()||b.tick>1)return;
         form(recruits);
-        if(b.raid!=null)postGuards();
+        if(b.raid!=null||b.history.active())postGuards();
         Ambush.seed(b);
         if(b.raid!=null)interception.patrol(b,squads);
+        b.history.screen(b,squads);
     }
     /** Raiders can beat the reaction force to a gate. Station a local watch
      * from the first wave at each target, without creating extra defenders. */
     private void postGuards(){
         var guards=squads.stream().filter(s->s.team==1&&!s.armor).iterator();
-        for(int i=0;i<b.raid.total()&&guards.hasNext();i++){
-            Base a=b.bases.get(b.raid.site(i));
+        var posts=new LinkedHashSet<Base>();
+        if(b.raid!=null)for(int i=0;i<b.raid.total();i++)posts.add(b.bases.get(b.raid.site(i)));
+        for(Base a:b.bases)if(b.history.priority(b,a))posts.add(a);
+        for(Base a:posts){
+            if(!guards.hasNext())break;
             FloorPlan building=b.building(b.slot(a.x,a.y));
-            if(building==null||squads.stream().anyMatch(s->s.team==1&&s.post==building))continue;
+            if(building==null||building.windows.length==0)continue;
             Squad s=guards.next();
             s.phase=HOLD;s.site=a;s.post=building;s.dest=b.approach(a);
             for(Unit u:s.members){
@@ -233,28 +242,79 @@ final class Command {
         for(Base a:b.bases)if(a.owner==1){
             int n=count(1,a,!s.armor);
             float score=12*n+a.x*.1f-Math.min(32,at(0,a)*.8f);
-            if(a==b.bases.get(0))score-=9;
+            if(a==b.bases.get(0))score-=commander==Commander.DEFENSIVE?18:9;
+            if(commander==Commander.DEFENSIVE)score-=a.site.defense()*3;
+            if(b.history.priority(b,a))score-=12;
             if(raidTarget(a))score-=24;
             if(n==0)score-=60;
             if(score<best){best=score;target=a;}
         }
         return target;
     }
-    private void reserve(){
-        // Relieve threatened friendly sites, but retake weakly held flags instead
-        // of feeding the reserve into the strongest enemy concentration.
-        Base previous=counter;
-        float best=3;counter=null;
-        for(Base a:b.bases){
-            float pressure=at(0,a)-at(1,a);
-            float threat=a.owner==1?pressure+(a.capture<1?15:0)
-                :(a.owner<0?29:22)-Math.max(0,pressure)*.6f;
-            if(a==b.bases.get(0)&&(a.owner!=1||a.capture<1||pressure>3))threat+=14;
-            if(raidTarget(a)&&(a.capture<1||pressure>0))threat+=18;
-            if(a==previous&&b.tick<counterUntil&&(a.owner!=1||a.capture<1||pressure>0))threat+=12;
-            if(threat>best){counter=a;best=threat;}
+    private static final class Sector {
+        final Base site;
+        final float priority;
+        int assigned;
+        Sector(Base site,float priority){this.site=site;this.priority=priority;}
+    }
+    // React to flags and the local balance of forces. A massed attack can pin
+    // down a sector, but it cannot draw every reserve off a second contested flag.
+    private float urgency(Base a){
+        float pressure=at(0,a)-at(1,a);
+        boolean attacked=a.contested||a.capture<1;
+        if(a.owner==1&&!attacked&&pressure<=commander.reaction)return 0;
+        float score;
+        if(a.owner==1){
+            if(pressure<-10)return 0;
+            score=Math.min(30,pressure)+(attacked?15:0);
+        }else{
+            float risk=commander==Commander.ATTRITIONAL?1:commander==Commander.AGGRESSIVE?.25f:.6f;
+            score=(a.owner<0?29:22)-Math.max(0,pressure)*risk;
+            // Always respond to two separate breaches when manpower allows.
+            if(a.owner<0)score=Math.max(8,score);
         }
-        if(counter!=previous)counterUntil=b.tick+12*HZ;
+        if(a==b.bases.get(0))score+=commander==Commander.DEFENSIVE?22:14;
+        if(raidTarget(a))score+=18;
+        if(b.history.priority(b,a))score+=8;
+        return score;
+    }
+    private Base reserve(){
+        var sectors=new ArrayList<Sector>();
+        for(Base a:b.bases){
+            float score=urgency(a);
+            if(score>0)sectors.add(new Sector(a,score));
+        }
+        var ready=new ArrayList<Squad>();
+        for(Squad s:squads)if(s.team==1){
+            s.relief=null;
+            if(s.reserve&&s.phase!=FALL_BACK&&s.phase!=INTERCEPT&&s.ambush==null)ready.add(s);
+        }
+        // When the only breach just fell to overwhelming force, let the
+        // responders finish a short approach. Never send fresh squads into it.
+        if(sectors.isEmpty()){
+            for(Squad s:ready)if(s.phase==ASSAULT&&s.site.owner==0&&b.tick-s.since<10*HZ)s.relief=s.site;
+            return null;
+        }
+        sectors.sort(Comparator.comparingDouble(sector->-sector.priority));
+        // Give each front a responder first. Remaining squads reinforce the
+        // largest outstanding need. Keep a marching squad on its current axis
+        // unless the front shifts substantially or its objective is secure.
+        for(int i=0;!ready.isEmpty();i++){
+            Sector next=sectors.get(i<sectors.size()?i:0);
+            if(i>=sectors.size())for(Sector sector:sectors)
+                if(sector.priority/(1+sector.assigned)>next.priority/(1+next.assigned))next=sector;
+            Base a=next.site;
+            Squad closest=null;float best=Float.MAX_VALUE;
+            for(Squad s:ready){
+                Unit lead=s.leader();
+                float eta=(float)Math.sqrt(dist(lead.x,lead.y,a.x,a.y))/Battle.SPEED[lead.type];
+                if(s.phase==ASSAULT&&s.site==a)eta-=b.tick-s.since<8*HZ?24:8;
+                if(eta<best){closest=s;best=eta;}
+            }
+            closest.relief=a;
+            ready.remove(closest);next.assigned++;
+        }
+        return sectors.get(0).site;
     }
     // Screen the approaches on four sides. Stay near supporting units and
     // avoid marching through hostile influence to gather on the far side.
@@ -341,7 +401,7 @@ final class Command {
         }else{
             if(phase==ASSAULT)report((s.team==0?"Assault on ":"Counterattack at ")+site.site.name());
             if(phase==SECURE)report("Securing "+site.site.name());
-            s.dest=perimeter(site,s.id,s.team==1?0:1,3);
+            s.dest=perimeter(site,s.id,s.team==1?0:1,s.team==1?commander.depth:3);
             if(phase==ASSAULT){
                 Unit lead=s.leader();
                 int lane=(s.id%5-2)*2;
@@ -402,20 +462,20 @@ final class Command {
     private void withdraw(Squad s){
         order(s,FALL_BACK,nearestFriendly(s));
     }
-    private void defense(Squad s){
+    private void defense(Squad s,Base primary){
         if(s.ambush!=null){
             if(s.ambush.watch(b,s))return;
             s.ambush=null;s.phase=null;
         }
         // A quiet sector can lend its outer screen when the reserve is depleted.
+        Base counter=s.reserve?s.relief:primary;
         boolean spare=s.phase==HOLD&&s.site!=counter&&s.post==null&&s.site.owner==1
-            &&at(0,s.site)<2&&count(1,s.site,false)>1&&b.tick-s.since>=8*HZ;
+            &&at(0,s.site)<2&&count(1,s.site,false)>1&&b.tick-s.since>=commander.release*HZ;
         if(counter!=null&&(s.reserve||s.phase==ASSAULT&&s.site==counter
                 ||spare&&count(1,counter,false)<3)){
             if(s.phase!=ASSAULT||s.site!=counter)order(s,ASSAULT,counter);
         }else if(s.phase==null||s.phase==ASSAULT){
-            Base a=s.reserve?b.bases.get(0):defend(s);
-            if(a!=null&&a.owner!=1)a=defend(s);
+            Base a=s.reserve?commander.rally(b):defend(s);
             if(a==null){
                 if(counter!=null)order(s,ASSAULT,counter);
                 return;
@@ -430,7 +490,7 @@ final class Command {
         else if(s.post!=null&&b.building(b.slot(s.post.x,s.post.y))!=s.post)order(s,HOLD,s.site);
         else if(!s.reserve&&s.post==null&&b.tick-s.since>=12*HZ&&at(0,s.site)>4){
             // Swing the screen around the compound only if pressure has changed sides.
-            int q=perimeter(s.site,s.id,0,3);
+            int q=perimeter(s.site,s.id,0,commander.depth);
             if(dist(q%b.w,q/b.w,s.dest%b.w,s.dest/b.w)>64)order(s,HOLD,s.site);
         }
     }
@@ -564,7 +624,7 @@ final class Command {
         }
     }
     private void plan(){
-        influence();reserve();
+        influence();
         int attacking=0,defending=0,heldBack=0;
         for(Squad s:squads){
             if(s.team==0){
@@ -576,6 +636,11 @@ final class Command {
         }
         // Rebuild the mobile reserve from reinforcements or unengaged screens.
         int desired=(defending+2)/5;
+        // Mobile commanders keep armor free to respond from the center.
+        if(commander==Commander.MOBILE)for(Squad s:squads)
+            if(heldBack<desired&&s.team==1&&s.armor&&s.phase==null&&!s.reserve){
+                s.reserve=true;heldBack++;
+            }
         for(Squad s:squads)if(s.team==1&&s.phase!=FALL_BACK&&s.phase!=INTERCEPT&&s.ambush==null){
             if(heldBack<desired&&!s.reserve&&(s.phase==null||s.phase==HOLD&&s.post==null&&at(0,s.site)<2)){
                 s.reserve=true;heldBack++;s.phase=null;
@@ -593,8 +658,12 @@ final class Command {
             }else if(s.members.size()*2<=s.strength||s.suppression>.52f){
                 withdraw(s);continue;
             }
-            if(s.team==1&&b.raid!=null&&interception.order(b,s))continue;
-            if(s.team==1)defense(s);
+            if(s.team==1&&b.raid!=null)interception.order(b,s);
+        }
+        Base primary=reserve();
+        for(Squad s:squads){
+            if(s.phase==FALL_BACK||s.phase==INTERCEPT)continue;
+            if(s.team==1)defense(s,primary);
             else offense(s);
         }
         launchWaves();

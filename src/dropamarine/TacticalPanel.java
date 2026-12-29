@@ -48,7 +48,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
     final Batch batch=new Batch();
     CustomVisualDialogDelegate.DialogCallbacks callback;
     PositionAPI pos;
-    boolean confirmed,grab,paused,fast,planning=true,drag,attack,ask,done,mapDrag,survey;
+    boolean confirmed,grab,paused,fast,planning=true,drag,attack,breaching,ask,done,mapDrag,survey;
     int mx,my,ax,ay,recipient,priority,action=-1,summaryPage,frame,raidProgress;
     static final int TABS=1160;
     float zoom,cx,cy,elapsed,noticeTime;
@@ -125,10 +125,11 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         if(extracting())return;
         support.close();
         if(!b.started){exit(4);return;}
-        drag=grab=mapDrag=false;
+        breaching=attack=drag=grab=mapDrag=false;
         ask=true;
-        pickupWindow=b.withdrawal.window(b);
+        pickupWindow=b.withdrawal.preview(b);
     }
+    void cancelExit(){ask=false;b.withdrawal.cancel();}
     void locateRear(){
         Unit rear=null;
         float longest=-1;
@@ -145,7 +146,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
     void extract(){
         if(extracting()||!b.started||b.state!=RUNNING)return;
         support.close();
-        ask=paused=planning=attack=drag=grab=mapDrag=survey=false;
+        ask=paused=planning=breaching=attack=drag=grab=mapDrag=survey=false;
         Arrays.fill(manifest,0);
         markerTime=noticeTime=0;
         b.withdrawal.begin(b);
@@ -158,8 +159,9 @@ final class TacticalPanel implements CustomUIPanelPlugin {
             if(endAge<END_DELAY)return;
             if(b.raid==null&&b.state==WON&&session!=null)action=-1;else exit(4);
         }
-        else if(ask)ask=false;
+        else if(ask)cancelExit();
         else if(support.open)support.close();
+        else if(breaching)breaching=false;
         else if(attack)attack=false;
         else if(planning&&b.started&&b.active[0]>0)backToFight();
         else leave();
@@ -330,7 +332,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
             "Capture the gold targets or damage them by 50%. Press [X] to extract.":
             "Capture the gold targets. Press [X] to extract when ready.",GOLD);
         else if(first&&armorSelected())
-            banner("Armor deployed","Hold sites from outside. [A] + click demolishes occupied buildings.",CYAN);
+            banner("Armor deployed","Hold sites from outside. [V] + click demolishes and occupies a facility.",CYAN);
         else if(first)banner("Landing complete","Troops selected. Give an order, then press [Space].",CYAN);
         else{log("Reinforcements down",CYAN);say("New troops selected. Give an order, then press [Space]");}
     }
@@ -350,6 +352,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         cx+=pan*((keys[Keyboard.KEY_RIGHT]?1:0)-(keys[Keyboard.KEY_LEFT]?1:0));
         cy+=pan*((keys[Keyboard.KEY_DOWN]?1:0)-(keys[Keyboard.KEY_UP]?1:0));
         camera();
+        if(breaching&&!ArmorAssault.selected(b))breaching=false;
         if(paused||planning||ask||b.state!=RUNNING)return;
         elapsed+=Math.min(.15f,dt)*(fast?3:1);
         while(elapsed>=1f/HZ&&b.state==RUNNING){
@@ -396,7 +399,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
     void ended(){
         support.close();
         sound(b.state==LOST?"cr_playership_critical":"ui_raid_finished");
-        drag=grab=attack=false;Arrays.fill(keys,false);endAge=0;
+        drag=grab=attack=breaching=false;Arrays.fill(keys,false);endAge=0;
     }
     boolean railed(){return sx(0)>=195&&sx(b.w)<=1005;}
     boolean onMap(){return my>=TOP&&my<BOTTOM&&mx>=0&&mx<1200;}
@@ -514,7 +517,8 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         for(int i=0;i<n;i++)force.get(i).via=i*3<n?left:i*3>=2*n?right:-1;
     }
     void hold(){
-        attack=false;
+        if(extracting())return;
+        breaching=attack=false;
         if(selected()==0){refuse("Select your troops first");return;}
         for(Unit u:b.units)if(u!=null&&u.selected&&u.hp>0){
             b.command.manual(u);
@@ -525,7 +529,8 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         sound("ui_right_click_command_given");say("Hold position");
     }
     void advanceOrder(){
-        attack=false;
+        if(extracting())return;
+        breaching=attack=false;
         int n=selected();
         if(n==0){refuse("Select your troops first");return;}
         markerTime=0;
@@ -534,8 +539,14 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         say(n+" units advancing. Right-click to redirect them.");
     }
     void aim(){
+        breaching=false;
         if(!attack&&selected()==0)refuse("Select your troops first");
         else attack=!attack;
+    }
+    void breachMode(){
+        if(!ArmorAssault.selected(b)){refuse("Select tanks or mechs first");return;}
+        attack=drag=mapDrag=false;
+        breaching=!breaching;
     }
     /** Pressing a group that is already selected moves the camera to it. */
     void group(int bit,int number){
@@ -560,7 +571,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         if(!b.started||b.state!=RUNNING||extracting())return;
         support.close();
         planning=true;
-        drag=attack=false;
+        drag=attack=breaching=false;
         noticeTime=0;
     }
     void backToFight(){
@@ -615,7 +626,9 @@ final class TacticalPanel implements CustomUIPanelPlugin {
             if(!ctrl)support.key(this,k);
             return;
         }
+        if(k==Keyboard.KEY_V&&!ctrl){breachMode();return;}
         if(k>=Keyboard.KEY_1&&k<=Keyboard.KEY_9){
+            breaching=false;
             int number=k-Keyboard.KEY_1+1,bit=1<<(number-1);
             if(!ctrl){group(bit,number);return;}
             int n=selected();
@@ -627,7 +640,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         if(k==Keyboard.KEY_H)hold();
         if(k==Keyboard.KEY_G)advanceOrder();
         if(k==Keyboard.KEY_R)reinforce();
-        if(k==Keyboard.KEY_A&&ctrl){for(Unit u:b.units)if(u!=null&&u.team==0&&u.hp>0)u.selected=true;}
+        if(k==Keyboard.KEY_A&&ctrl){breaching=false;for(Unit u:b.units)if(u!=null&&u.team==0&&u.hp>0)u.selected=true;}
         if(k==Keyboard.KEY_A&&!ctrl)aim();
     }
     void click(boolean right,boolean shift,boolean ctrl){
@@ -637,9 +650,11 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         }
         if(ask){
             if(!right&&press(242,640,207,30))extract();
-            else if(!right&&press(242,674,207,30))ask=false;
+            else if(!right&&press(242,674,207,30))cancelExit();
+            else if(!right)RaidUI.click(this);
             return;
         }
+        if(breaching&&right){breaching=false;return;}
         if(support.open&&right){support.close();return;}
         if(onMap()){
             int count=b.bases.size();
@@ -662,7 +677,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
             }
         }
         if(support.open&&!in(12,582,200,124)){
-            support.click(this);return;
+            support.click(this,shift);return;
         }
         if(!planning&&!right){
             for(Tool t:TOOLS)if(press(t.x,690,t.w,26)){press(t.key,false,false);return;}
@@ -693,7 +708,8 @@ final class TacticalPanel implements CustomUIPanelPlugin {
             if(onMap()){grab=true;ax=mx;ay=my;}
             return;
         }
-        for(int k=0;k<MAX;k++)if(in(224+k*119,573,118,47)){only(k);sound("ui_button_pressed");return;}
+        for(int k=0;k<MAX;k++)if(in(224+k*119,573,118,47)){breaching=false;only(k);sound("ui_button_pressed");return;}
+        if(ArmorAssault.selected(b)&&press(224,666,125,22)){breachMode();return;}
         if(press(224,624,106,38)){aim();return;}
         if(press(334,624,115,38)){advanceOrder();return;}
         if(press(453,624,91,38)){hold();return;}
@@ -703,6 +719,15 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         int slot=0;
         for(int i=0;i<9;i++)if(members(i)>0&&press(829+40*slot++,687,38,28)){key(Keyboard.KEY_1+i,ctrl);return;}
         if(!onMap())return;
+        if(breaching){
+            int cell=b.cell(wx(mx),wy(my));
+            String reason=ArmorAssault.breach(b,cell);
+            if(reason!=null){refuse(reason);return;}
+            breaching=false;
+            Base target=b.bases.get(b.blocks[cell]-1);
+            ping(target.x,target.y,RED);say("Breach and secure "+target.site.name());
+            sound("ui_right_click_command_given");return;
+        }
         if(right||attack)order(shift,attack);
         else {ax=mx;ay=my;drag=true;}
     }
@@ -755,7 +780,8 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         }
         if(ask){
             if(enter||!ctrl&&!shift&&k==Keyboard.KEY_1)extract();
-            else if(k==Keyboard.KEY_2)ask=false;
+            else if(k==Keyboard.KEY_2)cancelExit();
+            else if(!ctrl&&!shift)RaidUI.key(this,k);
             return;
         }
         if(k<keys.length)keys[k]=true;
@@ -797,7 +823,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
             if(grab&&(mx!=ox||my!=oy)){glide=0;cx-=(mx-ox)/zoom;cy-=(my-oy)/zoom;camera();}
             if(e.isMouseMoveEvent()){if(mapDrag)panMap();continue;}
             if(e.isLMBUpEvent()&&support.aiming){
-                support.release(this);e.consume();continue;
+                support.release(this,e.isShiftDown());e.consume();continue;
             }
             if(e.isMouseUpEvent()&&grab){grab=false;e.consume();continue;}
             if(e.isLMBUpEvent()&&(drag||mapDrag)){
@@ -842,72 +868,33 @@ final class TacticalPanel implements CustomUIPanelPlugin {
     static float mix(float from,float to,float t){return from+(to-from)*t;}
     static float swing(float from,float to,float t){return from+wrap(to-from)*t;}
     private float tipX,tipY;
-    /** Muzzle position on screen relative to the unit, using the same camera tilt as the Blender bakes. */
-    void muzzle(Unit u,float angle,float r,float kick){
-        float ahead,side,lift=0,scale=r;
-        if(u.type==2){ahead=5.55f;side=0;lift=.46f*.462f;scale=3.1f*r/9.2f;}
-        else if(u.type<2){ahead=1.37f;side=.2f;}
-        else{ahead=u.type==3?.84f:.97f;side=(u.rounds&1)==0?-.54f:.54f;lift=.08f;}
-        float facing=Math.round(angle/NOTCH)*NOTCH,rest=angle-facing;
-        float cos=(float)Math.cos(facing),sin=(float)Math.sin(facing);
-        float dx=ahead*cos-side*sin,dy=(ahead*sin+side*cos)*.887f-lift;
-        float c=(float)Math.cos(rest),s=(float)Math.sin(rest);
-        tipX=scale*(dx*c-dy*s)-kick*(float)Math.cos(angle);
-        tipY=scale*(dx*s+dy*c)-kick*(float)Math.sin(angle);
+    private final UnitPose pose=new UnitPose();
+    /** Project onto the exact recoil and lean used by the moving model. */
+    void muzzle(Unit u,Weapon weapon,float angle,float r,float blend){
+        pose.muzzle(u,angle,r,blend,b.tick);
+        boolean main=weapon==u.arm;
+        float ahead=pose.barrel(u.type,main),side=Weapon.side(u,main),lift=Weapon.lift(u.type,main);
+        tipX=pose.px(ahead,side,lift);
+        tipY=pose.py(ahead,side,lift);
     }
-    /** Ticks since the last shot. */
-    float since(Unit u,float blend){return u.rounds==0?999:b.tick-u.fired+blend;}
     void unit(Canvas g,Unit u,float x,float y,float r,float blend){
-        float z=zoom,angle=swing(u.pangle,u.angle,blend),hull=swing(u.phull,u.hull,blend);
-        float ride=mix(u.pride,u.ride,blend),age=since(u,blend);
-        // Snap back on the shot, then ease forward again.
-        float kick=age>12?0:age<1.2f?age/1.2f:sq(1-(age-1.2f)/10.8f);
-        float size=r*(u.type<2?1.61f:u.type==2?1.55f:1.28f);
-        float shade=z>=18?1:0,ox=r*(u.type<2?.94f:.36f),oy=r*(u.type<2?1.18f:.48f);
-        int phase=(int)((ride-Math.floor(ride))*8)&7;
-        if(u.type<2){
-            int row=u.pace>.7f?1+phase:0;
-            kick*=r*.12f;x-=kick*(float)Math.cos(angle);y-=kick*(float)Math.sin(angle);
-            // Short, diffuse contact shadow inside, so it stays close to the feet at walls.
-            if(b.building(b.cell(u.x,u.y))!=null){ox=r*.24f;oy=r*.34f;}
-            if(shade>0)trooper(g,x+ox,y+oy,size,angle,u.type,row,u.team,0x89030b16);
-            trooper(g,x,y,size,angle,u.type,row,u.team,WHITE);
-        }else if(u.type==2){
-            // The chassis rocks against the shot. The barrel travels further.
-            float cos=(float)Math.cos(angle),sin=(float)Math.sin(angle),rock=kick*r*.035f,back=kick*r*.13f;
-            x-=rock*cos;y-=rock*sin;
-            if(shade>0)armor(g,x+ox,y+oy,size,hull,0,u.team,0x89030b16);
-            armor(g,x,y,size,hull,0,u.team,WHITE);
-            armor(g,x-back*cos,y-back*sin,size*12.3f/9.2f,angle,1,u.team,WHITE);
-        }else{
-            // The body dips on every footfall and leans over the planted leg.
-            float beat=ride*2*(float)Math.PI,dip=(float)Math.cos(2*beat)*r*.022f,lean=(float)Math.sin(beat)*r*.045f;
-            float bx=x-lean*(float)Math.sin(hull)-kick*r*.06f*(float)Math.cos(angle);
-            float by=y+lean*(float)Math.cos(hull)+dip-kick*r*.06f*(float)Math.sin(angle);
-            if(shade>0){
-                legs(g,x+ox,y+oy,size,hull,u.type,phase,u.team,0x89030b16);
-                torso(g,bx+ox,by+oy,size,angle,u.type,u.team,0x89030b16);
-            }
-            legs(g,x,y,size,hull,u.type,phase,u.team,WHITE);
-            torso(g,bx,by,size,angle,u.type,u.team,WHITE);
-        }
+        pose.draw(g,this,u,x,y,r,blend);
     }
     void shot(Canvas g,Unit u,float x,float y,float r,float blend){
-        float age=since(u,blend);
-        if(age>12||u.arm.kind==Weapon.FLAME)return;
+        if(u.type>=2&&zoom>=13&&3*u.hp<HP[u.type])
+            FireEffects.damage(g,u,x,y,swing(u.phull,u.hull,blend),r,now);
+        if(zoom<8)return;
+        float age=b.tick-u.fired+blend,second=b.tick-u.fired2+blend;
+        if(age>=10&&second>=3)return;
         float angle=swing(u.pangle,u.angle,blend);
-        muzzle(u,angle,r,0);
-        float fx=x+tipX,fy=y+tipY;
-        if(u.type>=2&&(u.arm.kind==Weapon.BULLET||u.arm.kind==Weapon.SHELL)){
-            float t=age/12;
-            Theater.effect(g,1,fx+t*r*.45f,fy-t*r,r*(.4f+t),((int)((1-t)*195)<<24)|0xffe4c5);
+        if(age<10&&u.arm.kind!=Weapon.FLAME){
+            muzzle(u,u.arm,angle,r,blend);
+            FireEffects.flash(g,u.arm,u,angle,age,x+tipX,y+tipY,zoom);
         }
-        float flash=1-age/(u.type<2?1.8f:3.2f);
-        if(flash<=0)return;
-        int c=glow(u.arm,u.team);
-        Theater.effect(g,0,fx,fy,r*(u.arm.kind==Weapon.BEAM?1.1f:1.7f)*(.6f+.4f*flash),fade(c,flash*1.5f));
-        if(u.arm.kind==Weapon.PULSE||u.arm.kind==Weapon.PLASMA)Theater.effect(g,0,fx,fy,r*.5f,fade(WHITE,flash*1.5f));
-        else if(u.type>=2&&u.arm.kind!=Weapon.BEAM)Theater.effect(g,2,fx,fy,r*.55f,fade(WHITE,flash*2));
+        if(second<3&&u.extra!=null){
+            muzzle(u,u.extra,angle,r,blend);
+            FireEffects.flash(g,u.extra,u,angle,second,x+tipX,y+tipY,zoom);
+        }
     }
     /** Guns burn yellow on both sides. Energy weapons show whose they are. */
     static int glow(Weapon w,int team){
@@ -922,21 +909,37 @@ final class TacticalPanel implements CustomUIPanelPlugin {
     /** Bullets, beams and flames, which have already hit. */
     void tracer(Canvas g,Weapon.Round r){
         float z=zoom,age=now-r.born+1,x=sx(r.x),y=sy(r.y),ex=sx(r.ex),ey=sy(r.ey);
-        int life=r.w.kind==Weapon.FLAME?11:r.w.kind==Weapon.BEAM?r.w.gap+1:3;
+        int life=r.w.kind==Weapon.FLAME?11:r.w.kind==Weapon.BEAM?r.w.gap:3;
         if(age<0||age>=life||!Scenery.visible((x+ex)/2,(y+ey)/2,8*z))return;
         int c=glow(r.w,r.team);
         float dx=ex-x,dy=ey-y;
         if(r.w.kind==Weapon.BULLET){
-            float t=age/3,tail=Math.max(0,t-(r.type<2?.3f:.42f));
-            float w=r.type<2?Math.max(1,.05f*z):r.w.id==8?Math.max(1,.06f*z):r.w.id==9?Math.max(1.4f,.09f*z):Math.max(1.8f,.13f*z);
-            if(z>=16&&r.type>=2)g.line(x+dx*tail,y+dy*tail,x+dx*t,y+dy*t,w*2.6f,0x50ff9a3c);
+            float t=Math.min(1,age/2.4f),tail=Math.max(0,age/2.4f-(r.type<2||r.w.id==8?.21f:.31f));
+            if(tail>=t)return;
+            float w=r.type<2?Math.max(1,.027f*z):r.w.id==8?Math.max(1,.038f*z):r.w.id==9?Math.max(1.15f,.053f*z):Math.max(1.4f,.085f*z);
+            if(z>=16&&r.type>=2)g.line(x+dx*tail,y+dy*tail,x+dx*t,y+dy*t,w*2.5f,0x4aff9a3c);
             g.line(x+dx*tail,y+dy*tail,x+dx*t,y+dy*t,w,r.w.id==7?0xffffb860:0xffffe3a0);
-            if(age>2&&z>=13)Theater.effect(g,2,ex,ey,z*(r.type<2?.22f:.45f),fade(WHITE,3-age));
+            if(age>2&&z>=13)Theater.effect(g,2,ex,ey,z*(r.type<2?.1f:.18f),fade(WHITE,3-age));
         }else if(r.w.kind==Weapon.BEAM){
+            // Track the hardpoint between damage ticks so a moving walker
+            // doesn't leave a disconnected beam suspended behind its arm.
+            Unit source=r.emitter;
+            if(source!=null){
+                if(source.hp<=0||source.team==0&&extracting()||source.jammedUntil>b.tick)return;
+                float blend=Math.min(1,elapsed*HZ);
+                muzzle(source,r.w,swing(source.pangle,source.angle,blend),Math.max(3.2f,z*RADIUS[source.type]),blend);
+                x=sx(mix(source.px,source.x,blend))+tipX;
+                y=sy(mix(source.py,source.y,blend))+tipY;
+                Unit target=r.target<0?null:b.units[r.target];
+                if(target!=null&&target.id==r.targetId){
+                    ex=sx(mix(target.px,target.x,blend));
+                    ey=sy(mix(target.py,target.y,blend));
+                }
+            }
             float beat=.85f+.15f*(float)Math.sin(now*2.9f+r.x);
-            g.line(x,y,ex,ey,Math.max(4,.42f*z)*beat,fade(c,.22f));
-            g.line(x,y,ex,ey,Math.max(2.4f,.2f*z)*beat,fade(c,.7f));
-            g.line(x,y,ex,ey,Math.max(1,.07f*z),WHITE);
+            g.line(x,y,ex,ey,Math.max(3,.28f*z)*beat,fade(c,.23f));
+            g.line(x,y,ex,ey,Math.max(1.7f,.12f*z)*beat,fade(c,.78f));
+            g.line(x,y,ex,ey,Math.max(.9f,.043f*z),WHITE);
             Theater.effect(g,0,x,y,.6f*z,fade(c,.8f));
             Theater.effect(g,0,ex,ey,1.3f*z*beat,fade(c,.9f));Theater.effect(g,2,ex,ey,.6f*z*beat,WHITE);
         }else{
@@ -959,42 +962,26 @@ final class TacticalPanel implements CustomUIPanelPlugin {
         boolean big=r.type>=2;
         switch(r.w.kind){
             case Weapon.PULSE -> {
-                float n=z*(big?.55f:.32f),w=Math.max(1.2f,z*(big?.15f:.075f));
+                float n=z*(big?.34f:.18f),w=Math.max(1.1f,z*(big?.091f:.044f));
                 if(z>=13)Theater.effect(g,0,px,py,n*1.3f,fade(c,.55f));
                 g.line(px-ux*n,py-uy*n,px+ux*n,py+uy*n,w*2,fade(c,.6f));
                 g.line(px-ux*n*.8f,py-uy*n*.8f,px+ux*n*.8f,py+uy*n*.8f,w*.8f,0xffeefaff);
             }
             case Weapon.PLASMA -> {
-                float n=Math.max(2,z*(big?.5f:.28f))*(.92f+.08f*(float)Math.sin(now*3+r.lean*40));
+                float n=Math.max(1.6f,z*(big?.34f:.18f))*(.92f+.08f*(float)Math.sin(now*3+r.lean*40));
                 for(int i=3;i>0;i--)Theater.effect(g,0,px-ux*n*i*.75f,py-uy*n*i*.75f,n*(1.7f-i*.3f),fade(c,.5f-i*.1f));
                 Theater.effect(g,0,px,py,n*2.1f,c);Theater.effect(g,0,px,py,n*1.1f,WHITE);Theater.effect(g,0,px,py,n*.8f,WHITE);
             }
             case Weapon.SHELL -> {
-                float n=.75f*z;
+                float n=Math.min(d*t,.54f*z);
                 if(z>=13)for(int i=1;i<5;i++){
                     float q=Math.max(0,t-i*.07f);
                     Theater.effect(g,1,x+dx*q,y+dy*q,z*(.14f+.06f*i),fade(0x90e2d6c4,1-i*.2f));
                 }
-                g.line(px-ux*n,py-uy*n,px,py,Math.max(2.4f,.2f*z),0x90ff9b40);
-                g.line(px-ux*n*.5f,py-uy*n*.5f,px,py,Math.max(1.4f,.1f*z),0xfffff0c8);
+                g.line(px-ux*n,py-uy*n,px,py,Math.max(2.1f,.135f*z),0xa0ff9b40);
+                g.line(px-ux*n*.5f,py-uy*n*.5f,px,py,Math.max(1.2f,.072f*z),0xfffff0c8);
             }
-            default -> {
-                // Missiles swing out to one side and come in along a curve.
-                float bow=r.lean*d*1.5f;
-                int puffs=z>=11?Math.min(14,Math.round(d/z*1.4f)):0;
-                for(int i=puffs;i>0;i--){
-                    float q=t-i*.55f*z/d;
-                    if(q<=0)continue;
-                    float side=bow*q*(1-q)*2,sx=x+dx*q-uy*side,sy=y+dy*q+ux*side;
-                    Theater.effect(g,1,sx,sy-z*.02f*i,z*(.3f+.04f*i),fade(0xffe8e4de,1.2f-i/(puffs+1f)));
-                }
-                float side=bow*t*(1-t)*2,slope=bow*(1-2*t)*2/d,n=z*(big?.26f:.18f);
-                float vx=ux-uy*slope,vy=uy+ux*slope,len=(float)Math.sqrt(vx*vx+vy*vy);vx/=len;vy/=len;
-                px+=-uy*side;py+=ux*side;
-                Theater.effect(g,0,px-vx*n,py-vy*n,Math.max(2,z*.36f),0xffffb347);
-                g.line(px-vx*n,py-vy*n,px+vx*n,py+vy*n,Math.max(1.6f,.11f*z),0xffe9e6de);
-                g.line(px+vx*n*.4f,py+vy*n*.4f,px+vx*n,py+vy*n,Math.max(1.6f,.11f*z),r.team==0?0xff39c3c0:0xffe0533c);
-            }
+            case Weapon.MISSILE -> FireEffects.missile(g,r,x,y,dx,dy,t,z);
         }
     }
     void paint(Canvas g){
@@ -1058,16 +1045,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
             int color=u.team==0?CYAN:RED;
             if(pass==0){
                 if(u.selected&&z>=13)Theater.effect(g,3,x,y,r*1.27f,CYAN);
-                if(z>=17&&u.type>=2&&u.pace>.4f){
-                    // Two puffs trade places behind the unit, thicker with speed.
-                    float hull=swing(u.phull,u.hull,blend),strength=Math.min(1,u.pace/SPEED[u.type]);
-                    for(int i=0;i<2;i++){
-                        float t=((now+u.id*7)/17+i*.5f)%1;
-                        float back=r*(.9f+t*.9f);
-                        Theater.effect(g,1,x-(float)Math.cos(hull)*back,y-(float)Math.sin(hull)*back,
-                            r*(.7f+t*.8f),fade(0x90fff1ca,strength*(1-t)*Math.min(1,t*6)));
-                    }
-                }
+                if(z>=17&&u.type>=2&&u.pace>.4f)pose.dust(g,this,u,x,y,r,blend);
                 continue;
             }
             if(pass==1||pass==2){unit(g,u,x,y,r,blend);continue;}
@@ -1077,6 +1055,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
                 g.fill(x-r,y-r-3,2*r*u.hp/HP[u.type],2,color);
             }
             shot(g,u,x,y,r,blend);
+            if(u.drone!=null)u.drone.draw(g,this,u,blend);
         }
         for(Weapon.Round r:b.tracers)if(r!=null)tracer(g,r);
         for(Weapon.Round r:b.flying)flight(g,r,blend);
@@ -1094,7 +1073,7 @@ final class TacticalPanel implements CustomUIPanelPlugin {
             g.edge(Math.min(ax,mx),Math.min(ay,my),Math.abs(mx-ax),Math.abs(my-ay),CYAN);}
         Overlay.hud(g,this);
         g.hx=mx;g.hy=my;
-        if(ask)Overlay.ask(g,this);
+        if(ask)RaidUI.confirm(g,this);
         if(b.state!=RUNNING)Overlay.report(g,this);
         if(g.hot!=lastHot){
             lastHot=g.hot;
