@@ -29,8 +29,10 @@ your changes to it even though it needs the game to run.
   the README.
 - **Changed versions (7c).** A changed version says that it was changed. It does not pretend to be
   the original or to come from the owner of Dropamarine.
-- **Name (7e).** The license gives no right to use the name "Dropamarine" for your own version. You
-  may say that your version is based on Dropamarine.
+- **Name (7e).** You may keep the name "Dropamarine" for your repository and your version
+  if you clearly label them as an **Unofficial Fork** on the repository page and in any releases.
+  Do not imply that the original author maintains or endorses your fork. You may also use the
+  original name to credit the project.
 
 ## Parts made by others
 
