@@ -1,0 +1,10 @@
+{
+  "masterVersionFile": "https://raw.githubusercontent.com/mordzerat/Dropamarine/main/data/config/version/dropamarine.version",
+  "modName": "Dropamarine",
+  "directDownloadURL": "https://github.com/mordzerat/Dropamarine/releases/latest",
+  "modVersion": {
+    "major": 0,
+    "minor": 3,
+    "patch": 16
+  }
+}
