@@ -1,6 +1,6 @@
 # Dropamarine
 
-**Dropamarine 0.3.16** · **Starsector 0.98.5a-RC10** · [Downloads and release notes](https://github.com/mordzerat/Dropamarine/releases)
+**Dropamarine 0.3.17** · **Starsector 0.98.5a-RC10** · [Downloads and release notes](https://github.com/mordzerat/Dropamarine/releases)
 
 Command marines, heavy infantry, tanks and mechs in real time. Raid a colony for specific objectives and get your troops back to the ships, or invade and fight for control of the planet.
 
@@ -25,6 +25,10 @@ Dropamarine works in the vanilla campaign and with [Nexerelin](https://fractalso
 - **Up to 1,000 units.** Give orders yourself or let squads advance on their own. You can pause at any time.
 - **Extraction.** Compare return routes and queue smoke before committing. Once you confirm, troops stop fighting and head for the ships. Anyone left behind is lost.
 
+## What's new in 0.3.17
+
+The mod now works with the in-game Version Checker in [LunaLib](https://github.com/Lukas22041/LunaLib), which tells you when an update is out. LunaLib is optional. Gameplay is unchanged from 0.3.16.
+
 ## What's new in 0.3.16
 
 * **Read the commander.** Check the garrison heading on the overview. Aggressive, defensive, mobile and attritional commanders commit reserves differently and can respond to two attacks at once.
@@ -41,7 +45,7 @@ Dropamarine works in the vanilla campaign and with [Nexerelin](https://fractalso
 
 The [Starsector release announcement](https://fractalsoftworks.com/2026/11/11/starsector-0-98-5a-release/) lists **0.98.5a**. The exact game build required by this mod is **0.98.5a-RC10**. Nexerelin is optional.
 
-1. Use the complete `Dropamarine-0.3.16.zip` package. [Release assets](https://github.com/mordzerat/Dropamarine/releases) include the compiled mod and its source.
+1. Use the complete `Dropamarine-0.3.17.zip` package. [Release assets](https://github.com/mordzerat/Dropamarine/releases) include the compiled mod and its source.
 2. With Starsector closed, extract the ZIP into the game's `mods` folder. Check that `mods/Dropamarine/mod_info.json` exists.
 3. Enable **Dropamarine** in the launcher and start the game.
 
